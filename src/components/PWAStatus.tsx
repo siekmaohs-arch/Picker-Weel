@@ -120,8 +120,8 @@ export const OfflineIndicator: React.FC<OfflineIndicatorProps> = ({ language }) 
       <WifiOff className="w-3.5 h-3.5 text-[#FCEB8C]" />
       <span>
         {language === 'km'
-          ? 'កំពុងប្រើ Offline — មុខងារទាំងអស់ដំណើរការធម្មតា'
-          : 'Offline Mode — All wheel tools work offline'}
+          ? 'កំពុងប្រើ Offline — Picker Wheel, បៀរ, នាឡិកា, Wayground និង Baamboozle ដំណើរការធម្មតា'
+          : 'Offline Mode — Picker Wheel, Card Flip, Timer, Wayground & Baamboozle work offline'}
       </span>
     </div>
   );
