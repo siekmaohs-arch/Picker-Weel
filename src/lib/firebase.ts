@@ -45,6 +45,17 @@ export const FORM_CONSTRAINTS = {
   ID_REGEX: /^[a-zA-Z0-9_-]{4,128}$/,
 } as const;
 
+export const INITIAL_ADMIN_EMAIL = 'siek.mao.hs@moeys.gov.kh';
+
+export const ACCESS_CONSTRAINTS = {
+  DISPLAY_NAME_MAX: 100,
+  SCHOOL_MAX: 120,
+  NOTE_MAX: 300,
+  LINK_TITLE_MAX: 160,
+  LINK_CODE_MAX: 64,
+  LINK_URL_MAX: 2000,
+} as const;
+
 export enum OperationType {
   CREATE = 'create',
   UPDATE = 'update',

@@ -50,7 +50,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ language }) 
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
             role="dialog"
             aria-modal="true"
-            aria-label="Install Picker Wheel on iOS"
+            aria-label="Install SmartClass KH on iOS"
           >
             <div className="w-full max-w-sm bg-white border border-[#D4DCD0] shadow-2xl overflow-hidden">
               <div className="bg-[#245308] text-white px-5 py-3.5 flex items-center justify-between">
@@ -68,8 +68,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ language }) 
               <div className="p-5 space-y-3 text-sm text-[#1E231B]">
                 <p>
                   {language === 'km'
-                    ? 'ដើម្បីប្រើ Picker Wheel ដោយគ្មានអ៊ីនធឺណិត (Offline)៖'
-                    : 'Install Picker Wheel to your home screen for offline use:'}
+                    ? 'ដើម្បីប្រើ SmartClass KH (ថ្នាក់រៀនឆ្លាត) ដោយគ្មានអ៊ីនធឺណិត (Offline)៖'
+                    : 'Install SmartClass KH to your home screen for offline use:'}
                 </p>
                 <ol className="list-decimal list-inside space-y-1.5 text-xs text-[#37412F]">
                   <li>

@@ -57,6 +57,14 @@ interface BaamboozleStudioProps {
   standalone?: boolean;
   onVictory?: () => void;
   onNotify: (msg: string) => void;
+  canShareLinks?: boolean;
+  onRequestAccess?: () => void;
+  onLogSharedLink?: (input: {
+    title: string;
+    tool: 'baamboozle';
+    code: string;
+    url: string;
+  }) => void;
 }
 
 type BzView = 'home' | 'games' | 'create' | 'play';
@@ -123,6 +131,9 @@ export const BaamboozleStudio: React.FC<BaamboozleStudioProps> = ({
   standalone = false,
   onVictory,
   onNotify,
+  canShareLinks = true,
+  onRequestAccess,
+  onLogSharedLink,
 }) => {
   const isKm = settings.language === 'km';
 
@@ -508,6 +519,21 @@ export const BaamboozleStudio: React.FC<BaamboozleStudioProps> = ({
   const activeQrUrl = getShareUrl(shareGame, true);
   const isSharePrivate = activeShareUrl ? isPrivatePreviewUrl(activeShareUrl) : false;
 
+  const openShareModal = (game: BaamboozleGame) => {
+    if (!canShareLinks) {
+      onNotify(
+        isKm
+          ? 'សូមចូលគណនី និងរង់ចាំ Admin អនុម័តសិន ទើបអាចដាក់លីងឱ្យសិស្សចូលលេងបាន'
+          : 'Please sign in and wait for Admin approval before sharing student links.'
+      );
+      onRequestAccess?.();
+      return;
+    }
+    setShareGame(game);
+    setCopiedLink(false);
+    setShowProjectorQr(false);
+  };
+
   useEffect(() => {
     if (!shareGame || !activeQrUrl) {
       setQrDataUrl('');
@@ -625,11 +651,7 @@ export const BaamboozleStudio: React.FC<BaamboozleStudioProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => {
-                setShareGame(activeGame || allGames[0]);
-                setCopiedLink(false);
-                setShowProjectorQr(false);
-              }}
+              onClick={() => openShareModal(activeGame || allGames[0])}
               className="hover:underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0"
             >
               {isKm ? 'ចែករំលែក QR' : 'Share QR'}
@@ -890,11 +912,7 @@ export const BaamboozleStudio: React.FC<BaamboozleStudioProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            setShareGame(game);
-                            setCopiedLink(false);
-                            setShowProjectorQr(false);
-                          }}
+                          onClick={() => openShareModal(game)}
                           className="p-2.5 rounded-xl bg-white border border-[#D8C8FF] text-[#6B3FE8] hover:bg-[#F3ECFF] cursor-pointer"
                           title={isKm ? 'QR & Link' : 'Share QR & Link'}
                         >
@@ -1011,11 +1029,7 @@ export const BaamboozleStudio: React.FC<BaamboozleStudioProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          setShareGame(game);
-                          setCopiedLink(false);
-                          setShowProjectorQr(false);
-                        }}
+                        onClick={() => openShareModal(game)}
                         className="p-2.5 rounded-xl bg-[#F3ECFF] text-[#6B3FE8] hover:bg-[#E4D8FF] cursor-pointer"
                         title="QR & Link"
                       >
@@ -1930,6 +1944,14 @@ export const BaamboozleStudio: React.FC<BaamboozleStudioProps> = ({
                   onClick={() => {
                     navigator.clipboard.writeText(activeShareUrl).then(() => {
                       setCopiedLink(true);
+                      if (shareGame) {
+                        onLogSharedLink?.({
+                          title: shareGame.title,
+                          tool: 'baamboozle',
+                          code: shareGame.code,
+                          url: activeShareUrl,
+                        });
+                      }
                       onNotify(isKm ? 'បានចម្លង Link!' : 'Link copied!');
                       setTimeout(() => setCopiedLink(false), 1800);
                     });

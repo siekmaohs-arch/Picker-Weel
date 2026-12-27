@@ -21,10 +21,10 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'Picker Wheel',
-          short_name: 'PickerWheel',
+          name: 'SmartClass KH (ថ្នាក់រៀនឆ្លាត)',
+          short_name: 'SmartClass KH',
           description:
-            'Offline-ready interactive spinning wheel for names, teams, numbers, and classroom rosters.',
+            'Online & offline classroom toolkit for names, teams, games, quizzes, polls, and exit tickets.',
           theme_color: '#245308',
           background_color: '#E2E6DE',
           display: 'standalone',

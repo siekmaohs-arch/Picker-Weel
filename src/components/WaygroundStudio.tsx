@@ -57,6 +57,14 @@ interface WaygroundStudioProps {
   initialCode?: string | null;
   standalone?: boolean;
   onNotify: (msg: string) => void;
+  canShareLinks?: boolean;
+  onRequestAccess?: () => void;
+  onLogSharedLink?: (input: {
+    title: string;
+    tool: 'wayground';
+    code: string;
+    url: string;
+  }) => void;
 }
 
 type WgView =
@@ -229,6 +237,9 @@ export const WaygroundStudio: React.FC<WaygroundStudioProps> = ({
   initialCode,
   standalone = false,
   onNotify,
+  canShareLinks = true,
+  onRequestAccess,
+  onLogSharedLink,
 }) => {
   const isKm = settings.language === 'km';
 
@@ -464,6 +475,15 @@ export const WaygroundStudio: React.FC<WaygroundStudioProps> = ({
   );
 
   const openShareModal = (lesson?: WaygroundLesson, mode: 'lesson' | 'portal' = 'lesson') => {
+    if (!canShareLinks) {
+      onNotify(
+        isKm
+          ? 'សូមចូលគណនី និងរង់ចាំ Admin អនុម័តសិន ទើបអាចដាក់លីងឱ្យសិស្សចូលលេងបាន'
+          : 'Please sign in and wait for Admin approval before sharing student links.'
+      );
+      onRequestAccess?.();
+      return;
+    }
     const target = lesson || allLessons[0] || STARTER_WAYGROUND_LESSONS[0];
     setShareLesson(target);
     setShareMode(mode);
@@ -2969,6 +2989,19 @@ export const WaygroundStudio: React.FC<WaygroundStudioProps> = ({
                   onClick={() => {
                     navigator.clipboard.writeText(activeShareUrl).then(() => {
                       setCopiedLink(true);
+                      if (shareLesson) {
+                        onLogSharedLink?.({
+                          title:
+                            shareMode === 'portal'
+                              ? isKm
+                                ? 'Wayground ទំព័រចូលរួមសិស្ស'
+                                : 'Wayground Student Portal'
+                              : shareLesson.title,
+                          tool: 'wayground',
+                          code: shareMode === 'portal' ? 'JOIN' : shareLesson.code,
+                          url: activeShareUrl,
+                        });
+                      }
                       onNotify(isKm ? 'បានចម្លង Link រួចរាល់!' : 'Link copied!');
                       setTimeout(() => setCopiedLink(false), 1800);
                     });

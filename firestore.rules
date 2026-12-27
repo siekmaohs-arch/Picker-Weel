@@ -26,6 +26,166 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    // ─── RBAC Helpers (Bootstrapped Admin + Firestore Roles) ─────────────
+    function isBootstrapAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.email == 'siek.mao.hs@moeys.gov.kh';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin()
+        || (isVerifiedUser()
+            && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'approved');
+    }
+
+    function isApprovedUser() {
+      return isAdmin()
+        || (isVerifiedUser()
+            && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'approved');
+    }
+
+    // ─── User Profiles & Admin Approval ──────────────────────────────────
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL',
+          'role', 'status', 'school', 'note',
+          'approvedBy', 'approvedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.role in ['admin', 'user']
+        && data.status in ['pending', 'approved', 'rejected']
+        && (!('school' in data) || (data.school is string && data.school.size() <= 120))
+        && (!('note' in data) || (data.note is string && data.note.size() <= 300))
+        && (!('approvedBy' in data) || (data.approvedBy is string && data.approvedBy.size() <= 160))
+        && (!('approvedAt' in data) || data.approvedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      // Strict PII isolation: only the account owner or a verified Admin can read a profile
+      allow get: if isSignedIn() && isValidId(userId)
+        && (userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+
+      // Users can register their own profile as pending 'user' only (bootstrap admin auto-approved)
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && userId == request.auth.uid
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isBootstrapAdmin() && incoming().role == 'admin' && incoming().status == 'approved')
+          || (!isBootstrapAdmin()
+              && incoming().role == 'user'
+              && incoming().status == 'pending'
+              && !('approvedBy' in incoming())
+              && !('approvedAt' in incoming()))
+        );
+
+      // Action-based update: Owner edits own non-privileged profile fields OR Admin manages approval/role
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Owner updates display info / school / note (cannot touch role or status)
+          (userId == request.auth.uid
+            && incoming().role == existing().role
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoURL', 'school', 'note', 'updatedAt'
+            ]))
+          ||
+          // Action 2: Admin approves, rejects, or changes role (bootstrap admin cannot be locked out)
+          (isAdmin()
+            && !(existing().email == 'siek.mao.hs@moeys.gov.kh'
+                && (incoming().role != 'admin' || incoming().status != 'approved'))
+            && (!('approvedAt' in incoming())
+                || !incoming().diff(existing()).affectedKeys().hasAny(['approvedAt'])
+                || incoming().approvedAt == request.time)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'role', 'status', 'approvedBy', 'approvedAt', 'note', 'updatedAt'
+            ]))
+        );
+
+      allow delete: if isAdmin()
+        && isValidId(userId)
+        && userId != request.auth.uid
+        && existing().email != 'siek.mao.hs@moeys.gov.kh';
+    }
+
+    // ─── Tracked Student Play Links (Approved Users & Admin) ─────────────
+    function isValidSharedLink(data) {
+      return data.keys().hasAll([
+          'title', 'tool', 'code', 'url',
+          'ownerId', 'ownerName', 'ownerEmail', 'isActive',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'tool', 'code', 'url',
+          'ownerId', 'ownerName', 'ownerEmail', 'isActive',
+          'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.tool in ['wayground', 'baamboozle', 'kahoot', 'menti', 'forms']
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 64
+        && data.url is string && data.url.size() >= 8 && data.url.size() <= 2000
+        && data.url.matches('^https?://.+')
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 100
+        && data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 160
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /sharedLinks/{linkId} {
+      // Only the link owner or Admin can read tracked link records (prevents exposing ownerEmail PII)
+      allow get: if isValidId(linkId)
+        && (isAdmin() || (isSignedIn() && resource.data.ownerId == request.auth.uid));
+      allow list: if isAdmin()
+        || (isSignedIn() && resource.data.ownerId == request.auth.uid);
+
+      // Only Admin-approved users (or Admin) can publish/log student join links
+      allow create: if isApprovedUser()
+        && isValidId(linkId)
+        && isValidSharedLink(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().ownerEmail == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isApprovedUser()
+        && isValidId(linkId)
+        && isValidSharedLink(incoming())
+        && (isAdmin() || existing().ownerId == request.auth.uid)
+        && incoming().ownerId == existing().ownerId
+        && incoming().ownerEmail == existing().ownerEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'code', 'url', 'isActive', 'updatedAt'
+        ]);
+
+      allow delete: if isApprovedUser()
+        && isValidId(linkId)
+        && (isAdmin() || existing().ownerId == request.auth.uid);
+    }
+
     // ─── Menti Live Polls ────────────────────────────────────────────────
     function isValidPoll(data) {
       return data.keys().hasAll(['title', 'question', 'type', 'options', 'isOpen', 'ownerId', 'createdAt', 'updatedAt'])
@@ -65,9 +225,9 @@ service cloud.firestore {
 
     match /polls/{pollId} {
       allow get: if isValidId(pollId);
-      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerId == request.auth.uid);
 
-      allow create: if isVerifiedUser()
+      allow create: if isApprovedUser()
         && isValidId(pollId)
         && isValidPoll(incoming())
         && incoming().ownerId == request.auth.uid
@@ -185,9 +345,9 @@ service cloud.firestore {
     match /kahootRooms/{roomId} {
       // Anyone with exact PIN can read the live room state (no PII or unrevealed answer stored here)
       allow get: if isValidId(roomId);
-      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerId == request.auth.uid);
 
-      allow create: if isVerifiedUser()
+      allow create: if isApprovedUser()
         && isValidId(roomId)
         && isValidKahootRoom(incoming())
         && incoming().ownerId == request.auth.uid
@@ -329,9 +489,9 @@ service cloud.firestore {
     match /forms/{formId} {
       // Anyone with the exact form code can load the form questions to fill it out
       allow get: if isValidId(formId);
-      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerId == request.auth.uid);
 
-      allow create: if isVerifiedUser()
+      allow create: if isApprovedUser()
         && isValidId(formId)
         && isValidForm(incoming())
         && incoming().ownerId == request.auth.uid

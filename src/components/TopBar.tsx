@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Clock,
   FileCode2,
   Folder,
   Globe,
   Hammer,
+  HelpCircle,
   Maximize2,
   Menu,
   Minimize2,
@@ -12,6 +14,8 @@ import {
   PieChart,
   Settings,
   Share2,
+  ShieldCheck,
+  UserCheck,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -34,6 +38,10 @@ interface TopBarProps {
   onToggleFullscreen: () => void;
   onTogglePanel: () => void;
   onDownloadOfflineHtml: () => void;
+  onOpenAccess: () => void;
+  onOpenGuide: () => void;
+  accessState?: 'signedOut' | 'pending' | 'rejected' | 'approved' | 'admin';
+  pendingApprovalsCount?: number;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -50,6 +58,10 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleFullscreen,
   onTogglePanel,
   onDownloadOfflineHtml,
+  onOpenAccess,
+  onOpenGuide,
+  accessState = 'signedOut',
+  pendingApprovalsCount = 0,
 }) => {
   const [toolsOpen, setToolsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -89,14 +101,94 @@ export const TopBar: React.FC<TopBarProps> = ({
         className="flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#245308] rounded"
       >
         <PickerWheelLogo size={34} />
-        <span className="font-display font-bold text-xl tracking-tight text-[#181C16]">
-          Picker Wheel
-        </span>
+        <div className="flex flex-col leading-tight text-left">
+          <span className="font-display font-bold text-lg sm:text-xl tracking-tight text-[#181C16]">
+            SmartClass KH
+          </span>
+          <span className="text-[11px] font-semibold text-[#245308] -mt-0.5">
+            ថ្នាក់រៀនឆ្លាត
+          </span>
+        </div>
       </button>
 
       {/* Action buttons matching the exact screenshot bar */}
       <nav className="flex items-center h-full shrink-0" aria-label="Primary actions">
         <PWAInstallButton language={language} />
+
+        <button
+          type="button"
+          onClick={() => {
+            setToolsOpen(false);
+            setMenuOpen(false);
+            onOpenGuide();
+          }}
+          title={
+            language === 'km'
+              ? 'ការណែនាំរបៀបប្រើប្រាស់កម្មវិធីទាំងអស់'
+              : 'User Guide for all tools'
+          }
+          className="h-full px-2.5 sm:px-3.5 flex items-center gap-1.5 text-sm font-semibold text-[#245308] hover:bg-[#EEF5E7] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <HelpCircle className="w-4 h-4" />
+          <span className="hidden lg:inline">
+            {language === 'km' ? 'របៀបប្រើ' : 'Guide'}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setToolsOpen(false);
+            setMenuOpen(false);
+            onOpenAccess();
+          }}
+          title={
+            language === 'km'
+              ? 'គ្រប់គ្រង Admin / User និងសិទ្ធិដាក់លីងឱ្យសិស្ស'
+              : 'Admin / User account and student link approval'
+          }
+          className={`relative h-full px-2.5 sm:px-3.5 flex items-center gap-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            accessState === 'admin'
+              ? 'bg-[#245308] text-white hover:bg-[#1B3F06]'
+              : accessState === 'pending'
+                ? 'bg-amber-100 text-amber-900 hover:bg-amber-200'
+                : accessState === 'rejected'
+                  ? 'bg-red-50 text-red-700 hover:bg-red-100'
+                  : accessState === 'approved'
+                    ? 'bg-[#EBF5E3] text-[#245308] hover:bg-[#DCEFD0]'
+                    : 'text-[#1E231B] hover:bg-[#F3F6F0]'
+          }`}
+        >
+          {accessState === 'admin' ? (
+            <ShieldCheck className="w-4 h-4" />
+          ) : accessState === 'pending' ? (
+            <Clock className="w-4 h-4" />
+          ) : (
+            <UserCheck className="w-4 h-4" />
+          )}
+          <span className="hidden lg:inline">
+            {accessState === 'admin'
+              ? 'Admin'
+              : accessState === 'pending'
+                ? language === 'km'
+                  ? 'រង់ចាំ'
+                  : 'Pending'
+                : accessState === 'rejected'
+                  ? language === 'km'
+                    ? 'បដិសេធ'
+                    : 'Declined'
+                  : accessState === 'approved'
+                    ? 'User'
+                    : language === 'km'
+                      ? 'ចូលគណនី'
+                      : 'Sign In'}
+          </span>
+          {accessState === 'admin' && pendingApprovalsCount > 0 && (
+            <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-400 text-[#181C16] text-[10px] font-extrabold leading-none">
+              {pendingApprovalsCount}
+            </span>
+          )}
+        </button>
 
         <button
           type="button"

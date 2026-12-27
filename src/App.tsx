@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, BookOpen, Check, ClipboardList, Eye, EyeOff, Fish, Gamepad2, Grid3x3, Layers, Pencil, Sparkles, Timer, Users } from 'lucide-react';
+import { BarChart3, BookOpen, Check, ChevronDown, ChevronUp, ClipboardList, Eye, EyeOff, Fish, Gamepad2, Grid3x3, HelpCircle, Layers, Pencil, Sparkles, Timer, Users, Wifi, WifiOff } from 'lucide-react';
 import {
   CLASS_11D_NAMES,
   DEFAULT_SETTINGS,
@@ -42,6 +42,10 @@ import { decodeWheelFromUrl, downloadTextFile } from './utils/share';
 import { TeamVideoRecorder } from './utils/videoRecorder';
 import { OfflineIndicator } from './components/PWAStatus';
 import { buildPortableOfflineHtml } from './utils/exportOfflineHtml';
+import { AdminAccessModal } from './components/AdminAccessModal';
+import { UserGuideModal } from './components/UserGuideModal';
+import { getGuideForTool } from './data/toolGuides';
+import { useUserAccess } from './hooks/useUserAccess';
 
 const STORAGE_SETTINGS_KEY = 'pw_settings_v1';
 const STORAGE_SAVED_WHEELS_KEY = 'pw_saved_wheels_v1';
@@ -62,7 +66,7 @@ const PACE_CONFIG: Record<AutoSpinPace, { spinSec: number; spotlightMs: number }
 };
 
 export default function App() {
-  // Initialize from URL share param first, else localStorage, else default 11 D class
+  // Initialize from URL share param first, else localStorage, else default active tool title
   const initialData = useMemo(() => {
     const shared = decodeWheelFromUrl();
     if (shared) return shared;
@@ -71,8 +75,13 @@ export default function App() {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.entries)) {
+          const savedTitle = String(parsed.title || '');
+          const isLegacyTitle =
+            savedTitle === '11 D' ||
+            savedTitle === 'Class 11 D — Teams' ||
+            savedTitle === '11 D — ស្ទូចត្រី';
           return {
-            title: String(parsed.title || '11 D'),
+            title: isLegacyTitle ? '' : savedTitle,
             toolId: (parsed.toolId as ToolId) || 'picker',
             entries: parsed.entries as WheelEntry[],
           };
@@ -82,7 +91,7 @@ export default function App() {
       // Ignore storage error
     }
     return {
-      title: '11 D',
+      title: '',
       toolId: 'picker' as ToolId,
       entries: makeEntries(CLASS_11D_NAMES),
     };
@@ -198,6 +207,16 @@ export default function App() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [flagQuizScore, setFlagQuizScore] = useState({ correct: 0, total: 0 });
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [accessModalOpen, setAccessModalOpen] = useState(false);
+  const [guideModalOpen, setGuideModalOpen] = useState(false);
+  const [showGuideStrip, setShowGuideStrip] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('pw_show_guide_strip_v1');
+      return saved === null ? true : saved === '1';
+    } catch {
+      return true;
+    }
+  });
 
   // Team Splitter & Video-style Sequential Auto-Spin State
   const [splitMode, setSplitMode] = useState<'byTeams' | 'bySize'>('byTeams');
@@ -287,6 +306,17 @@ export default function App() {
       setToastMessage((curr) => (curr === msg ? null : curr));
     }, 2400);
   }, []);
+
+  const userAccess = useUserAccess(showToast, settings.language === 'km');
+  const accessState = !userAccess.user
+    ? 'signedOut'
+    : userAccess.isAdmin
+      ? 'admin'
+      : userAccess.isApproved
+        ? 'approved'
+        : userAccess.isRejected
+          ? 'rejected'
+          : 'pending';
 
   useEffect(() => {
     const onOfflineReady = () => {
@@ -409,6 +439,23 @@ export default function App() {
     [activeTool]
   );
 
+  const displayedTitle =
+    title || (settings.language === 'km' ? currentToolDef.nameKm : currentToolDef.name);
+
+  const activeToolGuide = useMemo(() => getGuideForTool(activeTool), [activeTool]);
+
+  const toggleGuideStrip = useCallback(() => {
+    setShowGuideStrip((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('pw_show_guide_strip_v1', next ? '1' : '0');
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
   const handleSelectTool = useCallback(
     (toolId: ToolId) => {
       clearAutoSpinTimer();
@@ -420,13 +467,12 @@ export default function App() {
       setFishingSpotlight(null);
       setWinner(null);
       setIsSpinning(false);
+      setTitle('');
       if (toolId === 'team') {
         setActiveTool('team');
         const sourceEntries =
           entries.length > 0 ? entries : getDefaultWheelForTool('picker').entries;
         if (entries.length === 0) {
-          const preset = getDefaultWheelForTool('picker');
-          setTitle(preset.title);
           setEntries(sourceEntries.map((e) => ({ ...e, hidden: false })));
         } else {
           setEntries((prev) => prev.map((e) => ({ ...e, hidden: false })));
@@ -458,7 +504,6 @@ export default function App() {
           setEntries((prev) => prev.map((e) => ({ ...e, hidden: false })));
         } else {
           const preset = getDefaultWheelForTool('fishing');
-          setTitle(preset.title);
           setEntries(preset.entries);
         }
         return;
@@ -469,7 +514,6 @@ export default function App() {
           (activeTool === 'picker' || activeTool === 'team' || activeTool === 'fishing' || activeTool === 'timer' || activeTool === 'menti') && entries.length > 0;
         if (!shouldPreserve) {
           const preset = getDefaultWheelForTool('reading');
-          setTitle(preset.title);
           setEntries(preset.entries);
         }
         return;
@@ -480,7 +524,6 @@ export default function App() {
           (activeTool === 'picker' || activeTool === 'team' || activeTool === 'fishing' || activeTool === 'reading' || activeTool === 'menti') && entries.length > 0;
         if (!shouldPreserve) {
           const preset = getDefaultWheelForTool('timer');
-          setTitle(preset.title);
           setEntries(preset.entries);
         }
         return;
@@ -491,7 +534,6 @@ export default function App() {
           (activeTool === 'picker' || activeTool === 'team' || activeTool === 'fishing' || activeTool === 'reading' || activeTool === 'timer' || activeTool === 'kahoot' || activeTool === 'wayground') && entries.length > 0;
         if (!shouldPreserve) {
           const preset = getDefaultWheelForTool('menti');
-          setTitle(preset.title);
           setEntries(preset.entries);
         }
         return;
@@ -502,7 +544,6 @@ export default function App() {
           (activeTool === 'picker' || activeTool === 'team' || activeTool === 'fishing' || activeTool === 'reading' || activeTool === 'timer' || activeTool === 'menti' || activeTool === 'forms' || activeTool === 'wayground') && entries.length > 0;
         if (!shouldPreserve) {
           const preset = getDefaultWheelForTool('kahoot');
-          setTitle(preset.title);
           setEntries(preset.entries);
         }
         return;
@@ -514,7 +555,6 @@ export default function App() {
           (activeTool === 'picker' || activeTool === 'team' || activeTool === 'fishing' || activeTool === 'reading' || activeTool === 'timer' || activeTool === 'menti' || activeTool === 'kahoot' || activeTool === 'cards' || activeTool === 'wayground') && entries.length > 0;
         if (!shouldPreserve) {
           const preset = getDefaultWheelForTool('forms');
-          setTitle(preset.title);
           setEntries(preset.entries);
         }
         return;
@@ -525,7 +565,6 @@ export default function App() {
           (activeTool === 'picker' || activeTool === 'team' || activeTool === 'fishing' || activeTool === 'reading' || activeTool === 'timer' || activeTool === 'menti' || activeTool === 'kahoot' || activeTool === 'forms' || activeTool === 'wayground') && entries.length > 0;
         if (!shouldPreserve) {
           const preset = getDefaultWheelForTool('cards');
-          setTitle(preset.title);
           setEntries(preset.entries);
         }
         return;
@@ -537,7 +576,6 @@ export default function App() {
           (activeTool === 'picker' || activeTool === 'team' || activeTool === 'fishing' || activeTool === 'reading' || activeTool === 'timer' || activeTool === 'menti' || activeTool === 'kahoot' || activeTool === 'forms' || activeTool === 'cards' || activeTool === 'baamboozle') && entries.length > 0;
         if (!shouldPreserve) {
           const preset = getDefaultWheelForTool('wayground');
-          setTitle(preset.title);
           setEntries(preset.entries);
         }
         return;
@@ -549,7 +587,6 @@ export default function App() {
           (activeTool === 'picker' || activeTool === 'team' || activeTool === 'fishing' || activeTool === 'reading' || activeTool === 'timer' || activeTool === 'menti' || activeTool === 'kahoot' || activeTool === 'forms' || activeTool === 'cards' || activeTool === 'wayground') && entries.length > 0;
         if (!shouldPreserve) {
           const preset = getDefaultWheelForTool('baamboozle');
-          setTitle(preset.title);
           setEntries(preset.entries);
         }
         return;
@@ -561,7 +598,6 @@ export default function App() {
       }
       setActiveTool(toolId);
       const preset = getDefaultWheelForTool(toolId);
-      setTitle(preset.title);
       setEntries(preset.entries);
     },
     [activeTool, clearAutoFishTimer, clearAutoSpinTimer, entries]
@@ -932,7 +968,7 @@ export default function App() {
   const handleSaveCurrentWheel = () => {
     const newSaved: SavedWheel = {
       id: createEntryId(),
-      title: title || 'Untitled Wheel',
+      title: displayedTitle,
       toolId: activeTool,
       entries,
       updatedAt: Date.now(),
@@ -947,19 +983,19 @@ export default function App() {
 
   const handleDownloadOfflineHtml = useCallback(() => {
     const html = buildPortableOfflineHtml({
-      title,
+      title: displayedTitle,
       entries,
       settings,
       activeTool,
     });
-    const safeName = (title || 'PickerWheel').replace(/[^\p{L}\p{N}_-]+/gu, '-');
+    const safeName = (displayedTitle || 'SmartClassKH').replace(/[^\p{L}\p{N}_-]+/gu, '-');
     downloadTextFile(`${safeName}-Offline.html`, html, 'text/html;charset=utf-8');
     showToast(
       settings.language === 'km'
         ? 'បានទាញយកឯកសារ HTML Offline រួចរាល់!'
         : 'Downloaded portable Offline HTML file!'
     );
-  }, [activeTool, entries, settings, showToast, title]);
+  }, [activeTool, displayedTitle, entries, settings, showToast]);
 
   const activeEntryCount = entries.filter((e) => !e.hidden).length;
   const hiddenEntryCount = entries.length - activeEntryCount;
@@ -1034,18 +1070,22 @@ export default function App() {
         onToggleFullscreen={handleToggleFullscreen}
         onTogglePanel={() => setIsPanelOpen((v) => !v)}
         onDownloadOfflineHtml={handleDownloadOfflineHtml}
+        onOpenAccess={() => setAccessModalOpen(true)}
+        onOpenGuide={() => setGuideModalOpen(true)}
+        accessState={accessState}
+        pendingApprovalsCount={userAccess.pendingCount}
       />
 
       {/* Sub-header olive band matching screenshot */}
       <section className="bg-[#B9C4B0] border-b border-[#A6B29C]">
         <div className="flex flex-wrap items-start justify-between gap-4 pr-4">
           <div>
-            {/* Top-left dark forest mode indicator tag */}
+            {/* Top-left dark forest brand indicator tag */}
             <div className="inline-block bg-[#2B5B0B] text-white text-xs font-semibold px-3 py-1">
-              {settings.language === 'km' ? currentToolDef.nameKm : currentToolDef.name}
+              {settings.language === 'km' ? 'ថ្នាក់រៀនឆ្លាត • SmartClass KH' : 'SmartClass KH'}
             </div>
 
-            {/* Editable Wheel Title */}
+            {/* Active Tool Heading (click pencil to customize) */}
             <div className="px-4 py-2.5 flex items-center gap-2.5">
               {editingTitle ? (
                 <form
@@ -1058,7 +1098,7 @@ export default function App() {
                   <input
                     type="text"
                     autoFocus
-                    value={title}
+                    value={displayedTitle}
                     onChange={(e) => setTitle(e.target.value)}
                     onBlur={() => setEditingTitle(false)}
                     className="font-display font-semibold text-2xl sm:text-3xl text-[#181C16] bg-white/90 px-2.5 py-0.5 rounded border border-[#245308] focus:outline-none max-w-xs sm:max-w-md"
@@ -1076,10 +1116,10 @@ export default function App() {
                   type="button"
                   onClick={() => setEditingTitle(true)}
                   className="group flex items-center gap-2 text-left cursor-pointer"
-                  title="Click to edit wheel title"
+                  title={settings.language === 'km' ? 'ចុចដើម្បីកែឈ្មោះ' : 'Click to edit title'}
                 >
                   <h1 className="font-display font-semibold text-2xl sm:text-3xl tracking-tight text-[#1A1E17]">
-                    {title || 'Untitled Wheel'}
+                    {displayedTitle}
                   </h1>
                   <Pencil className="w-4 h-4 text-[#3F4A37] opacity-0 group-hover:opacity-100 transition-opacity" />
                 </button>
@@ -1342,6 +1382,91 @@ export default function App() {
             </button>
           </div>
         </div>
+
+        {/* Front-page collapsible Quick Usage Guide for the active tool */}
+        <div className="border-t border-[#A6B29C]/70 bg-[#EFF4EA]/95 px-4 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-[#245308]">
+                <HelpCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {settings.language === 'km'
+                    ? `របៀបប្រើ៖ ${activeToolGuide.titleKm}`
+                    : `How to use: ${activeToolGuide.titleEn}`}
+                </span>
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded border ${
+                  activeToolGuide.mode === 'offline'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : activeToolGuide.mode === 'hybrid'
+                      ? 'bg-amber-50 text-amber-800 border-amber-200'
+                      : 'bg-blue-50 text-blue-700 border-blue-200'
+                }`}
+              >
+                {activeToolGuide.mode === 'offline' ? (
+                  <WifiOff className="w-2.5 h-2.5" />
+                ) : (
+                  <Wifi className="w-2.5 h-2.5" />
+                )}
+                <span>
+                  {activeToolGuide.mode === 'offline'
+                    ? 'Offline'
+                    : activeToolGuide.mode === 'hybrid'
+                      ? 'Offline + Online Link'
+                      : 'Online'}
+                </span>
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setGuideModalOpen(true)}
+                className="px-2.5 py-1 rounded bg-[#245308] hover:bg-[#1B3F06] text-white text-[11px] font-bold cursor-pointer transition-colors"
+              >
+                {settings.language === 'km' ? 'មើលការណែនាំទាំងអស់' : 'All Tools Guide'}
+              </button>
+              <button
+                type="button"
+                onClick={toggleGuideStrip}
+                className="px-2 py-1 rounded border border-[#B9C4B0] bg-white hover:bg-[#F6F9F3] text-[#2B3326] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                aria-expanded={showGuideStrip}
+              >
+                {showGuideStrip ? (
+                  <>
+                    <ChevronUp className="w-3.5 h-3.5" />
+                    <span>{settings.language === 'km' ? 'បង្រួម' : 'Hide'}</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="w-3.5 h-3.5" />
+                    <span>{settings.language === 'km' ? 'បង្ហាញ' : 'Show'}</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {showGuideStrip && (
+            <div className="mt-2 grid grid-cols-1 md:grid-cols-3 gap-2">
+              {(settings.language === 'km'
+                ? activeToolGuide.stepsKm
+                : activeToolGuide.stepsEn
+              ).map((step, idx) => (
+                <div
+                  key={idx}
+                  className="bg-white border border-[#D4DCD0] rounded px-2.5 py-1.5 text-xs text-[#252E20] flex items-start gap-2 leading-snug"
+                >
+                  <span className="w-4 h-4 rounded-full bg-[#245308] text-white text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                    {idx + 1}
+                  </span>
+                  <span>{step}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </section>
 
       {/* Main Split Stage */}
@@ -1436,6 +1561,9 @@ export default function App() {
               settings={settings}
               initialCode={initialWaygroundCode}
               onNotify={showToast}
+              canShareLinks={userAccess.isApproved}
+              onRequestAccess={() => setAccessModalOpen(true)}
+              onLogSharedLink={userAccess.logSharedLink}
             />
           ) : activeTool === 'baamboozle' ? (
             <BaamboozleStudio
@@ -1445,6 +1573,9 @@ export default function App() {
                 if (settings.confetti) launchConfetti(confettiCanvasRef.current);
               }}
               onNotify={showToast}
+              canShareLinks={userAccess.isApproved}
+              onRequestAccess={() => setAccessModalOpen(true)}
+              onLogSharedLink={userAccess.logSharedLink}
             />
           ) : (
             <div className={activeTool === 'team' ? 'w-full xl:w-[48%] flex justify-center' : 'w-full flex justify-center'}>
@@ -1532,7 +1663,7 @@ export default function App() {
                 const preset = getDefaultWheelForTool(
                   activeTool === 'team' ? 'picker' : activeTool
                 );
-                setTitle(preset.title);
+                setTitle('');
                 setEntries(preset.entries);
                 if (activeTool === 'team') handleResetTeams();
                 if (activeTool === 'fishing') {
@@ -1620,7 +1751,7 @@ export default function App() {
         }}
         onLoadClass11D={() => {
           setActiveTool('picker');
-          setTitle('11 D');
+          setTitle('');
           setEntries(makeEntries(CLASS_11D_NAMES));
         }}
         onSelectTool={handleSelectTool}
@@ -1629,7 +1760,7 @@ export default function App() {
 
       <ShareModal
         open={activeModal === 'share'}
-        title={title}
+        title={displayedTitle}
         activeTool={activeTool}
         entries={entries}
         onClose={() => setActiveModal('none')}
@@ -1641,6 +1772,40 @@ export default function App() {
         language={settings.language}
         onSelectTool={handleSelectTool}
         onClose={() => setActiveModal('none')}
+      />
+
+      <AdminAccessModal
+        open={accessModalOpen}
+        language={settings.language}
+        user={userAccess.user}
+        profile={userAccess.profile}
+        profileLoading={userAccess.profileLoading}
+        authBusy={userAccess.authBusy}
+        accessError={userAccess.accessError}
+        isAdmin={userAccess.isAdmin}
+        isApproved={userAccess.isApproved}
+        isPending={userAccess.isPending}
+        isRejected={userAccess.isRejected}
+        allUsers={userAccess.allUsers}
+        sharedLinks={userAccess.sharedLinks}
+        onClose={() => setAccessModalOpen(false)}
+        onSignIn={userAccess.signInWithGoogle}
+        onSignOut={userAccess.signOutUser}
+        onUpdateOwnProfile={userAccess.updateOwnProfile}
+        onAdminUpdateUser={userAccess.adminUpdateUser}
+        onAdminDeleteUser={userAccess.adminDeleteUser}
+        onLogSharedLink={userAccess.logSharedLink}
+        onToggleSharedLinkActive={userAccess.toggleSharedLinkActive}
+        onDeleteSharedLink={userAccess.deleteSharedLink}
+        onNotify={showToast}
+      />
+
+      <UserGuideModal
+        open={guideModalOpen}
+        language={settings.language}
+        onClose={() => setGuideModalOpen(false)}
+        onSelectTool={handleSelectTool}
+        onOpenAccess={() => setAccessModalOpen(true)}
       />
 
       <OfflineIndicator language={settings.language} />

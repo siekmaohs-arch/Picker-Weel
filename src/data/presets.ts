@@ -491,12 +491,12 @@ export function getDefaultWheelForTool(toolId: ToolId): { title: string; entries
   switch (toolId) {
     case 'picker':
       return {
-        title: '11 D',
+        title: 'Picker Wheel',
         entries: makeEntries(CLASS_11D_NAMES),
       };
     case 'team':
       return {
-        title: 'Class 11 D — Teams',
+        title: 'Team Picker',
         entries: makeEntries(CLASS_11D_NAMES.slice(0, 16)),
       };
     case 'yesno':
@@ -626,7 +626,7 @@ export function getDefaultWheelForTool(toolId: ToolId): { title: string; entries
       };
     case 'fishing':
       return {
-        title: '11 D — ស្ទូចត្រី',
+        title: 'Fishing',
         entries: makeEntries(CLASS_11D_NAMES),
       };
     case 'reading':

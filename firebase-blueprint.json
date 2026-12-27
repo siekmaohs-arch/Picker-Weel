@@ -349,6 +349,142 @@
         }
       },
       "required": ["respondentName", "answers", "submittedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Teacher or admin account profile with role and Admin approval status.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the account owner."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Verified Google account email address (PII: restricted to owner and admin)."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display name shown in the Admin approval table."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional Google avatar URL."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "user"],
+          "description": "Account permission role."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"],
+          "description": "Approval state controlled by Admin."
+        },
+        "school": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional school or organization name provided by the user."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional request note or admin remark."
+        },
+        "approvedBy": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Email or UID of the admin who approved/rejected the user."
+        },
+        "approvedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last approval decision."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "status", "createdAt", "updatedAt"]
+    },
+    "SharedLink": {
+      "title": "SharedLink",
+      "description": "A student-facing play or join link created by an approved User or Admin for monitoring.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Short label for the quiz, lesson, game, poll, or form."
+        },
+        "tool": {
+          "type": "string",
+          "enum": ["wayground", "baamboozle", "kahoot", "menti", "forms"],
+          "description": "Which classroom tool the student link opens."
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Join code or PIN for students."
+        },
+        "url": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 2000,
+          "description": "Shareable HTTP/HTTPS link for students to join and play."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the approved user or admin who shared the link."
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display name of the teacher who shared the link."
+        },
+        "ownerEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Email of the teacher who shared the link (PII: restricted to owner and admin)."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the teacher marks this shared link as currently active."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the link was shared."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the link record was last updated."
+        }
+      },
+      "required": ["title", "tool", "code", "url", "ownerId", "ownerName", "ownerEmail", "isActive", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -379,6 +515,14 @@
     "/forms/{formId}/responses/{responseId}": {
       "schema": { "$ref": "#/entities/FormResponse" },
       "description": "Immutable student responses belonging to a parent form; readable strictly by the owner."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User accounts and Admin approval status; strictly readable only by owner or Admin."
+    },
+    "/sharedLinks/{linkId}": {
+      "schema": { "$ref": "#/entities/SharedLink" },
+      "description": "Student play links shared by approved users and Admins for centralized monitoring."
     }
   }
 }
