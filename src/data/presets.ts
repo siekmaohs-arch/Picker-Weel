@@ -228,6 +228,14 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     descriptionKm: 'ហ្គេមប្រកួតក្រុមលើអេក្រង់តែមួយ មានក្រឡាលេខចម្រុះពណ៌ Power-Ups តារាងពិន្ទុ និង MathType។',
     column: 3,
   },
+  {
+    id: 'swim',
+    name: 'Swimming Race (Offline)',
+    nameKm: 'ហ្គេមហែលទឹកប្រណាំង',
+    description: 'Animated Olympic swimming pool race using your classroom student names.',
+    descriptionKm: 'ប្រណាំងហែលទឹកសប្បាយៗលើអាងអូឡាំពិក ដោយប្រើឈ្មោះសិស្សក្នុងថ្នាក់ (Offline)។',
+    column: 3,
+  },
 ];
 
 export const WHEEL_THEMES: WheelTheme[] = [
@@ -667,6 +675,11 @@ export function getDefaultWheelForTool(toolId: ToolId): { title: string; entries
     case 'baamboozle':
       return {
         title: 'Baamboozle',
+        entries: makeEntries(CLASS_11D_NAMES),
+      };
+    case 'swim':
+      return {
+        title: 'ហ្គេមហែលទឹកប្រណាំង',
         entries: makeEntries(CLASS_11D_NAMES),
       };
   }

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, BellRing, BookOpen, Check, ChevronDown, ChevronUp, ClipboardList, Crown, Eye, EyeOff, Fish, Gamepad2, Grid3x3, HelpCircle, Layers, Pencil, Sparkles, Timer, Users, Wifi, WifiOff } from 'lucide-react';
+import { BarChart3, BellRing, BookOpen, Check, ChevronDown, ChevronUp, ClipboardList, Crown, Eye, EyeOff, Fish, Gamepad2, Grid3x3, HelpCircle, Layers, Pencil, Sparkles, Timer, Users, Waves, Wifi, WifiOff } from 'lucide-react';
 import {
   CLASS_11D_NAMES,
   DEFAULT_SETTINGS,
@@ -29,6 +29,7 @@ import { GoogleFormBuilder } from './components/GoogleFormBuilder';
 import { CardFlipGame } from './components/CardFlipGame';
 import { WaygroundStudio } from './components/WaygroundStudio';
 import { BaamboozleStudio } from './components/BaamboozleStudio';
+import { SwimRaceGame } from './components/SwimRaceGame';
 import {
   AllToolsModal,
   FileModal,
@@ -430,7 +431,7 @@ export default function App() {
       if (isInput || activeModal !== 'none' || winner !== null || editingTitle) return;
 
       if (e.code === 'Space') {
-        if (activeTool === 'reading' || activeTool === 'timer' || activeTool === 'menti' || activeTool === 'kahoot' || activeTool === 'forms' || activeTool === 'cards' || activeTool === 'wayground' || activeTool === 'baamboozle') return;
+        if (activeTool === 'reading' || activeTool === 'timer' || activeTool === 'menti' || activeTool === 'kahoot' || activeTool === 'forms' || activeTool === 'cards' || activeTool === 'wayground' || activeTool === 'baamboozle' || activeTool === 'swim') return;
         e.preventDefault();
         if (activeTool === 'fishing') {
           if (!isSpinning && !autoFishActive && entries.some((item) => !item.hidden)) {
@@ -631,14 +632,24 @@ export default function App() {
         setActiveTool('baamboozle');
         setIsPanelOpen(false);
         const shouldPreserve =
-          (activeTool === 'picker' || activeTool === 'team' || activeTool === 'fishing' || activeTool === 'reading' || activeTool === 'timer' || activeTool === 'menti' || activeTool === 'kahoot' || activeTool === 'forms' || activeTool === 'cards' || activeTool === 'wayground') && entries.length > 0;
+          (activeTool === 'picker' || activeTool === 'team' || activeTool === 'fishing' || activeTool === 'reading' || activeTool === 'timer' || activeTool === 'menti' || activeTool === 'kahoot' || activeTool === 'forms' || activeTool === 'cards' || activeTool === 'wayground' || activeTool === 'swim') && entries.length > 0;
         if (!shouldPreserve) {
           const preset = getDefaultWheelForTool('baamboozle');
           setEntries(preset.entries);
         }
         return;
       }
-      if (toolId === 'picker' && (activeTool === 'team' || activeTool === 'fishing' || activeTool === 'reading' || activeTool === 'timer' || activeTool === 'menti' || activeTool === 'kahoot' || activeTool === 'forms' || activeTool === 'cards' || activeTool === 'wayground' || activeTool === 'baamboozle')) {
+      if (toolId === 'swim') {
+        setActiveTool('swim');
+        const shouldPreserve =
+          (activeTool === 'picker' || activeTool === 'team' || activeTool === 'fishing' || activeTool === 'reading' || activeTool === 'timer' || activeTool === 'menti' || activeTool === 'kahoot' || activeTool === 'forms' || activeTool === 'cards' || activeTool === 'wayground' || activeTool === 'baamboozle') && entries.length > 0;
+        if (!shouldPreserve) {
+          const preset = getDefaultWheelForTool('swim');
+          setEntries(preset.entries);
+        }
+        return;
+      }
+      if (toolId === 'picker' && (activeTool === 'team' || activeTool === 'fishing' || activeTool === 'reading' || activeTool === 'timer' || activeTool === 'menti' || activeTool === 'kahoot' || activeTool === 'forms' || activeTool === 'cards' || activeTool === 'wayground' || activeTool === 'baamboozle' || activeTool === 'swim')) {
         setActiveTool('picker');
         setEntries((prev) => prev.map((e) => ({ ...e, hidden: false })));
         return;
@@ -1651,6 +1662,32 @@ export default function App() {
 
             <button
               type="button"
+              onClick={() =>
+                handleSelectTool(activeTool === 'swim' ? 'picker' : 'swim')
+              }
+              className={`px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap border ${
+                activeTool === 'swim'
+                  ? 'bg-[#0284C7] text-white border-[#0284C7]'
+                  : 'bg-[#E0F2FE] hover:bg-[#BAE6FD] text-[#0369A1] border-[#7DD3FC]'
+              }`}
+            >
+              <Waves className="w-3.5 h-3.5" />
+              <span>
+                {activeTool === 'swim'
+                  ? settings.language === 'km'
+                    ? 'ត្រឡប់ទៅកង់ធម្មតា'
+                    : 'Standard Wheel'
+                  : settings.language === 'km'
+                    ? 'ហែលទឹកប្រណាំង'
+                    : 'Swim Race'}
+              </span>
+              {!userAccess.isPro && activeTool !== 'swim' && (
+                <Crown className="w-3 h-3 text-amber-600 shrink-0" />
+              )}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setIsPanelOpen((v) => !v)}
               className="px-3 py-1.5 text-xs font-semibold bg-white/85 hover:bg-white text-[#1E231B] border border-[#96A38C] rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
             >
@@ -1770,7 +1807,7 @@ export default function App() {
               ? 'flex-col xl:flex-row items-center xl:items-start justify-center gap-5 p-3 sm:p-5'
               : activeTool === 'wayground' || activeTool === 'baamboozle'
                 ? 'items-stretch justify-start p-0 overflow-y-auto'
-                : activeTool === 'reading' || activeTool === 'timer' || activeTool === 'menti' || activeTool === 'kahoot' || activeTool === 'forms' || activeTool === 'cards'
+                : activeTool === 'reading' || activeTool === 'timer' || activeTool === 'menti' || activeTool === 'kahoot' || activeTool === 'forms' || activeTool === 'cards' || activeTool === 'swim'
                   ? 'items-start justify-center p-3 sm:p-5 overflow-y-auto'
                   : 'items-center justify-center p-2 sm:p-4'
           } min-h-[400px]`}
@@ -1862,6 +1899,20 @@ export default function App() {
               canShareLinks={userAccess.isApproved}
               onRequestAccess={() => setAccessModalOpen(true)}
               onLogSharedLink={userAccess.logSharedLink}
+            />
+          ) : activeTool === 'swim' ? (
+            <SwimRaceGame
+              entries={entries}
+              settings={settings}
+              onHideEntry={(id) =>
+                setEntries((prev) =>
+                  prev.map((item) => (item.id === id ? { ...item, hidden: true } : item))
+                )
+              }
+              onVictory={() => {
+                if (settings.confetti) launchConfetti(confettiCanvasRef.current);
+              }}
+              onNotify={showToast}
             />
           ) : (
             <div className={activeTool === 'team' ? 'w-full xl:w-[48%] flex justify-center' : 'w-full flex justify-center'}>

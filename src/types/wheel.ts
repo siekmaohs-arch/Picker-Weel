@@ -24,7 +24,8 @@ export type ToolId =
   | 'forms'
   | 'cards'
   | 'wayground'
-  | 'baamboozle';
+  | 'baamboozle'
+  | 'swim';
 
 export type AppLanguage = 'en' | 'km';
 

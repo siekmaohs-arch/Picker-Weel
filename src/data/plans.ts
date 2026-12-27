@@ -28,6 +28,7 @@ export const PRO_FEATURE_LABELS: {
   { id: 'forms', labelKm: 'Google Form / Exit Ticket', labelEn: 'Google Form / Exit Ticket' },
   { id: 'wayground', labelKm: 'Wayground (Quizizz Studio)', labelEn: 'Wayground (Quizizz Studio)' },
   { id: 'baamboozle', labelKm: 'Baamboozle ហ្គេមប្រកួតក្រុម', labelEn: 'Baamboozle Team Grid' },
+  { id: 'swim', labelKm: 'ហ្គេមហែលទឹកប្រណាំង (Swim Race)', labelEn: 'Swimming Race Game' },
   { id: 'yesno', labelKm: 'កង់បង្វិលពិសេសទាំងអស់ (Yes/No, លេខ, អក្សរ, ខេត្ត, ទង់ជាតិ...)', labelEn: 'All extra spinner modes (Yes/No, Number, Letter, Flags...)' },
   { id: 'bonus', labelKm: 'ថែមសិទ្ធិបើកប្រើកម្មវិធីទាំងមូលលើច្រើនឧបករណ៍ (រហូតដល់ 5 ឧបករណ៍)', labelEn: 'Bonus full-app access across up to 5 devices' },
 ];

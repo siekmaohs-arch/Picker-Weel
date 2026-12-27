@@ -69,6 +69,24 @@ export const TOOL_GUIDES: ToolGuideItem[] = [
     tipEn: 'Great for making cold-calling fun on a projector.',
   },
   {
+    id: 'swim',
+    titleKm: 'ហ្គេមហែលទឹកប្រណាំង (Swim Race)',
+    titleEn: 'Swimming Race Game',
+    mode: 'offline',
+    stepsKm: [
+      'បញ្ចូលឈ្មោះសិស្សនៅផ្ទាំងខាងស្ដាំ រួចជ្រើសចម្ងាយ (25m / 50m / 100m) និងចំនួនជួរ។',
+      'ចុច "ចាប់ផ្ដើមប្រណាំង!" ឬ Spacebar ដើម្បីរាប់ថយក្រោយ 3-2-1-ទៅ! និងហែលប្រណាំងដណ្ដើមជើងឯក។',
+      'ពេលចប់ការប្រណាំង អាចមើលតារាងចំណាត់ថ្នាក់ លាក់អ្នកឈ្នះ ឬច្របល់ជុំថ្មីចៃដន្យបានភ្លាម។',
+    ],
+    stepsEn: [
+      'Add student names on the right, then pick distance (25m / 50m / 100m) and lanes.',
+      'Press Start Race or Spacebar for the 3-2-1-GO countdown and animated race.',
+      'View the podium times, hide the winner, or shuffle a fresh random heat.',
+    ],
+    tipKm: 'ប្រើបាន ១០០% Offline — មានសំឡេងកញ្ចែ និងទឹកខ្ទាតដ៏រស់រវើក។',
+    tipEn: 'Works 100% offline with whistle and splash sound effects.',
+  },
+  {
     id: 'reading',
     titleKm: 'អានតាមពណ៌ (Color Reading)',
     titleEn: 'Color Reading',

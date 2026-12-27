@@ -326,5 +326,16 @@ export const ToolIcon: React.FC<ToolIconProps> = ({ toolId, size = 28 }) => {
           <rect x="14" y="22.8" width="6.5" height="2.4" rx="1.2" fill="#FFFFFF" />
         </svg>
       );
+
+    case 'swim':
+      return (
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <circle cx="16" cy="16" r="13.5" fill="#0284C7" stroke="#0369A1" strokeWidth="1.5" />
+          <circle cx="20.5" cy="12" r="3" fill="#FACC15" />
+          <path d="M8 16.5 L14.5 13 L19 16.5" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M5.5 20.5 C8.5 18.6, 12.5 22.4, 16 20.5 C19.5 18.6, 23.5 22.4, 26.5 20.5" stroke="#E0F2FE" strokeWidth="2" strokeLinecap="round" fill="none" />
+          <path d="M7.5 24 C10.5 22.4, 13.5 25.4, 16 24 C18.5 22.4, 21.5 25.4, 24.5 24" stroke="#BAE6FD" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+        </svg>
+      );
   }
 };
