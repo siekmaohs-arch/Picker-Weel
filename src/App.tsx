@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, BookOpen, Check, ChevronDown, ChevronUp, ClipboardList, Eye, EyeOff, Fish, Gamepad2, Grid3x3, HelpCircle, Layers, Pencil, Sparkles, Timer, Users, Wifi, WifiOff } from 'lucide-react';
+import { BarChart3, BellRing, BookOpen, Check, ChevronDown, ChevronUp, ClipboardList, Crown, Eye, EyeOff, Fish, Gamepad2, Grid3x3, HelpCircle, Layers, Pencil, Sparkles, Timer, Users, Wifi, WifiOff } from 'lucide-react';
 import {
   CLASS_11D_NAMES,
   DEFAULT_SETTINGS,
@@ -44,7 +44,10 @@ import { OfflineIndicator } from './components/PWAStatus';
 import { buildPortableOfflineHtml } from './utils/exportOfflineHtml';
 import { AdminAccessModal } from './components/AdminAccessModal';
 import { UserGuideModal } from './components/UserGuideModal';
+import { WelcomeOnboardingModal } from './components/WelcomeOnboardingModal';
+import { UpgradeProModal } from './components/UpgradeProModal';
 import { getGuideForTool } from './data/toolGuides';
+import { isToolAllowedForUser } from './data/plans';
 import { useUserAccess } from './hooks/useUserAccess';
 
 const STORAGE_SETTINGS_KEY = 'pw_settings_v1';
@@ -208,6 +211,9 @@ export default function App() {
   const [flagQuizScore, setFlagQuizScore] = useState({ correct: 0, total: 0 });
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [accessModalOpen, setAccessModalOpen] = useState(false);
+  const [upgradeModal, setUpgradeModal] = useState<{ open: boolean; toolName?: string }>({
+    open: false,
+  });
   const [guideModalOpen, setGuideModalOpen] = useState(false);
   const [showGuideStrip, setShowGuideStrip] = useState<boolean>(() => {
     try {
@@ -217,6 +223,21 @@ export default function App() {
       return true;
     }
   });
+  const [welcomeOpen, setWelcomeOpen] = useState<boolean>(() => {
+    const isStudentJoinLink =
+      Boolean(initialPollCode) ||
+      Boolean(initialKahootPin) ||
+      Boolean(initialFormCode) ||
+      Boolean(initialWaygroundCode) ||
+      Boolean(initialBaamboozleCode);
+    if (isStudentJoinLink) return false;
+    try {
+      return localStorage.getItem('pw_welcome_completed_v1') !== '1';
+    } catch {
+      return true;
+    }
+  });
+  const [welcomeReopened, setWelcomeReopened] = useState(false);
 
   // Team Splitter & Video-style Sequential Auto-Spin State
   const [splitMode, setSplitMode] = useState<'byTeams' | 'bySize'>('byTeams');
@@ -307,7 +328,18 @@ export default function App() {
     }, 2400);
   }, []);
 
-  const userAccess = useUserAccess(showToast, settings.language === 'km');
+  const openAccessModal = useCallback(() => setAccessModalOpen(true), []);
+  const userAccess = useUserAccess(showToast, settings.language === 'km', openAccessModal);
+  const isStudentJoinLink =
+    Boolean(initialPollCode) ||
+    Boolean(initialKahootPin) ||
+    Boolean(initialFormCode) ||
+    Boolean(initialWaygroundCode) ||
+    Boolean(initialBaamboozleCode);
+  const shouldShowOnboarding =
+    !isStudentJoinLink &&
+    (welcomeOpen ||
+      (userAccess.authReady && !userAccess.profileLoading && !userAccess.isApproved));
   const accessState = !userAccess.user
     ? 'signedOut'
     : userAccess.isAdmin
@@ -458,6 +490,21 @@ export default function App() {
 
   const handleSelectTool = useCallback(
     (toolId: ToolId) => {
+      if (!isToolAllowedForUser(toolId, userAccess.isPro)) {
+        const def = TOOL_DEFINITIONS.find((t) => t.id === toolId);
+        const toolName = def
+          ? settings.language === 'km'
+            ? def.nameKm
+            : def.name
+          : toolId;
+        setUpgradeModal({ open: true, toolName });
+        showToast(
+          settings.language === 'km'
+            ? `"${toolName}" សម្រាប់គម្រោង Pro ($${userAccess.billingConfig.priceUsd}/ឆ្នាំ) — សូមដំឡើងគម្រោង!`
+            : `"${toolName}" requires Pro ($${userAccess.billingConfig.priceUsd}/year).`
+        );
+        return;
+      }
       clearAutoSpinTimer();
       clearAutoFishTimer();
       setAutoSpinActive(false);
@@ -600,8 +647,33 @@ export default function App() {
       const preset = getDefaultWheelForTool(toolId);
       setEntries(preset.entries);
     },
-    [activeTool, clearAutoFishTimer, clearAutoSpinTimer, entries]
+    [
+      activeTool,
+      clearAutoFishTimer,
+      clearAutoSpinTimer,
+      entries,
+      settings.language,
+      showToast,
+      userAccess.billingConfig.priceUsd,
+      userAccess.isPro,
+    ]
   );
+
+  // Ensure Free users cannot remain on a Pro tool restored from localStorage (never blocks student join links)
+  useEffect(() => {
+    if (isStudentJoinLink) return;
+    if (!userAccess.authReady || userAccess.profileLoading) return;
+    if (userAccess.isApproved && !userAccess.isPro && !isToolAllowedForUser(activeTool, false)) {
+      setActiveTool('picker');
+    }
+  }, [
+    activeTool,
+    isStudentJoinLink,
+    userAccess.authReady,
+    userAccess.isApproved,
+    userAccess.isPro,
+    userAccess.profileLoading,
+  ]);
 
   const handleResetTeams = useCallback(() => {
     clearAutoSpinTimer();
@@ -982,6 +1054,14 @@ export default function App() {
   };
 
   const handleDownloadOfflineHtml = useCallback(() => {
+    if (!userAccess.isAdmin) {
+      showToast(
+        settings.language === 'km'
+          ? 'មុខងារទាញយក HTML អនុញ្ញាតសម្រាប់តែ Admin ប៉ុណ្ណោះ'
+          : 'Offline HTML download is restricted to Admin only.'
+      );
+      return;
+    }
     const html = buildPortableOfflineHtml({
       title: displayedTitle,
       entries,
@@ -995,7 +1075,7 @@ export default function App() {
         ? 'បានទាញយកឯកសារ HTML Offline រួចរាល់!'
         : 'Downloaded portable Offline HTML file!'
     );
-  }, [activeTool, displayedTitle, entries, settings, showToast]);
+  }, [activeTool, displayedTitle, entries, settings, showToast, userAccess.isAdmin]);
 
   const activeEntryCount = entries.filter((e) => !e.hidden).length;
   const hiddenEntryCount = entries.length - activeEntryCount;
@@ -1047,6 +1127,73 @@ export default function App() {
     );
   }
 
+  // Strictly block ALL app tools for non-student links until user registers (Free/Pro) AND Admin approves
+  if (!isStudentJoinLink && (!userAccess.authReady || userAccess.profileLoading)) {
+    return (
+      <div className="min-h-screen w-full bg-[#182810] flex flex-col items-center justify-center p-6 text-white">
+        <div className="bg-white rounded-2xl p-2 shadow-xl mb-4">
+          <img
+            src="/smartclass-kh-logo.png"
+            alt="SmartClass KH"
+            width={64}
+            height={64}
+            referrerPolicy="no-referrer"
+            className="object-contain rounded-xl"
+          />
+        </div>
+        <h1 className="font-display font-bold text-xl">SmartClass KH</h1>
+        <p className="text-sm text-[#DCEFD0] mt-1">
+          {settings.language === 'km'
+            ? 'កំពុងពិនិត្យសិទ្ធិចូលប្រើកម្មវិធី...'
+            : 'Checking account access...'}
+        </p>
+      </div>
+    );
+  }
+
+  if (!isStudentJoinLink && !userAccess.isApproved) {
+    return (
+      <div className="min-h-screen w-full bg-[#182810]">
+        <WelcomeOnboardingModal
+          open
+          language={settings.language}
+          authReady={userAccess.authReady}
+          user={userAccess.user}
+          profile={userAccess.profile}
+          profileLoading={userAccess.profileLoading}
+          authBusy={userAccess.authBusy}
+          accessError={userAccess.accessError}
+          isAdmin={userAccess.isAdmin}
+          isApproved={userAccess.isApproved}
+          isPro={userAccess.isPro}
+          isRejected={userAccess.isRejected}
+          billingConfig={userAccess.billingConfig}
+          onSignIn={userAccess.signInWithGoogle}
+          onSignOut={userAccess.signOutUser}
+          onUpdateOwnProfile={userAccess.updateOwnProfile}
+          onSubmitPlan={userAccess.submitPlanRequest}
+          onComplete={() => {
+            if (!userAccess.isApproved) return;
+            setWelcomeOpen(false);
+            setWelcomeReopened(false);
+            try {
+              localStorage.setItem('pw_welcome_completed_v1', '1');
+            } catch {
+              // ignore
+            }
+          }}
+          onNotify={showToast}
+        />
+        {toastMessage && (
+          <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[90] bg-[#1E201D] text-white text-sm font-semibold px-4 py-2.5 rounded shadow-lg">
+            {toastMessage}
+          </div>
+        )}
+        <OfflineIndicator language={settings.language} />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-[#E2E6DE] text-[#181C16]">
       <TopBar
@@ -1070,19 +1217,146 @@ export default function App() {
         onToggleFullscreen={handleToggleFullscreen}
         onTogglePanel={() => setIsPanelOpen((v) => !v)}
         onDownloadOfflineHtml={handleDownloadOfflineHtml}
+        canDownloadHtml={userAccess.isAdmin}
         onOpenAccess={() => setAccessModalOpen(true)}
         onOpenGuide={() => setGuideModalOpen(true)}
+        onOpenWelcome={() => {
+          setWelcomeReopened(true);
+          setWelcomeOpen(true);
+        }}
         accessState={accessState}
         pendingApprovalsCount={userAccess.pendingCount}
       />
+
+      {/* Live Admin alert banner when new users are waiting for approval */}
+      {userAccess.isAdmin && userAccess.pendingCount > 0 && (() => {
+        const latestPending = userAccess.pendingUsers[0];
+        const isKm = settings.language === 'km';
+        return (
+          <div className="bg-amber-50 border-b border-amber-300 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-8 h-8 rounded-full bg-amber-400 text-[#181C16] flex items-center justify-center shrink-0">
+                <BellRing className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-bold text-amber-950 truncate">
+                  {isKm
+                    ? `អ្នកប្រើថ្មី ${userAccess.pendingCount} នាក់ កំពុងរង់ចាំ Approve!`
+                    : `${userAccess.pendingCount} user(s) waiting for approval!`}
+                </div>
+                {latestPending && (
+                  <div className="text-xs text-amber-900/90 truncate">
+                    {latestPending.displayName} ({latestPending.email})
+                    {latestPending.school ? ` • ${latestPending.school}` : ''}
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {userAccess.notificationPermission !== 'granted' &&
+                userAccess.notificationPermission !== 'unsupported' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void userAccess.enableBrowserNotifications();
+                    }}
+                    className="px-2.5 py-1.5 rounded bg-white hover:bg-amber-100 border border-amber-400 text-amber-950 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <BellRing className="w-3.5 h-3.5" />
+                    <span>{isKm ? 'បើកដំណឹង' : 'Enable Alerts'}</span>
+                  </button>
+                )}
+              {latestPending && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void userAccess.adminUpdateUser(latestPending.uid, {
+                      status: 'approved',
+                      ...(latestPending.paymentStatus === 'submitted' ||
+                      latestPending.requestedPlan === 'pro'
+                        ? {
+                            plan: 'pro',
+                            paymentStatus: 'verified',
+                            durationMonths: userAccess.billingConfig.durationMonths,
+                            maxDevices: 5,
+                          }
+                        : { plan: 'free' }),
+                    });
+                  }}
+                  className="px-3 py-1.5 rounded bg-[#245308] hover:bg-[#1B3F06] text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  {latestPending.paymentStatus === 'submitted' ||
+                  latestPending.requestedPlan === 'pro' ? (
+                    <Crown className="w-3.5 h-3.5 text-amber-300" />
+                  ) : (
+                    <Check className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {latestPending.paymentStatus === 'submitted' ||
+                    latestPending.requestedPlan === 'pro'
+                      ? isKm
+                        ? `Approve Pro ($${userAccess.billingConfig.priceUsd})`
+                        : 'Approve Pro'
+                      : isKm
+                        ? 'Approve Free'
+                        : 'Quick Approve'}
+                  </span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setAccessModalOpen(true)}
+                className="px-3 py-1.5 rounded bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer"
+              >
+                {isKm ? 'មើលទាំងអស់' : 'Review All'}
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Sub-header olive band matching screenshot */}
       <section className="bg-[#B9C4B0] border-b border-[#A6B29C]">
         <div className="flex flex-wrap items-start justify-between gap-4 pr-4">
           <div>
             {/* Top-left dark forest brand indicator tag */}
-            <div className="inline-block bg-[#2B5B0B] text-white text-xs font-semibold px-3 py-1">
-              {settings.language === 'km' ? 'ថ្នាក់រៀនឆ្លាត • SmartClass KH' : 'SmartClass KH'}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-block bg-[#2B5B0B] text-white text-xs font-semibold px-3 py-1">
+                {settings.language === 'km' ? 'ថ្នាក់រៀនឆ្លាត • SmartClass KH' : 'SmartClass KH'}
+              </div>
+              {userAccess.isApproved && !userAccess.isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!userAccess.isPro) setUpgradeModal({ open: true });
+                  }}
+                  className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                    userAccess.isPro
+                      ? 'bg-amber-200 text-amber-950 border-amber-400'
+                      : 'bg-white text-[#245308] border-[#245308]/30 hover:bg-amber-50 hover:border-amber-500 cursor-pointer'
+                  }`}
+                >
+                  {userAccess.isPro ? (
+                    <>
+                      <Crown className="w-3 h-3 text-amber-700" />
+                      <span>
+                        {settings.language === 'km'
+                          ? `PRO • ប្រើបានគ្រប់កម្មវិធី`
+                          : 'PRO • All Tools'}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Crown className="w-3 h-3 text-amber-600" />
+                      <span>
+                        {settings.language === 'km'
+                          ? `FREE (7 កម្មវិធី) • ដំឡើង Pro $${userAccess.billingConfig.priceUsd}/ឆ្នាំ`
+                          : `FREE (7 Tools) • Upgrade $${userAccess.billingConfig.priceUsd}/yr`}
+                      </span>
+                    </>
+                  )}
+                </button>
+              )}
             </div>
 
             {/* Active Tool Heading (click pencil to customize) */}
@@ -1273,6 +1547,9 @@ export default function App() {
                     : 'Standard Wheel'
                   : 'Kahoot!'}
               </span>
+              {!userAccess.isPro && activeTool !== 'kahoot' && (
+                <Crown className="w-3 h-3 text-amber-600 shrink-0" />
+              )}
             </button>
 
             <button
@@ -1296,6 +1573,9 @@ export default function App() {
                     ? 'Google Form'
                     : 'Google Form'}
               </span>
+              {!userAccess.isPro && activeTool !== 'forms' && (
+                <Crown className="w-3 h-3 text-amber-600 shrink-0" />
+              )}
             </button>
 
             <button
@@ -1340,6 +1620,9 @@ export default function App() {
                     : 'Standard Wheel'
                   : 'Wayground'}
               </span>
+              {!userAccess.isPro && activeTool !== 'wayground' && (
+                <Crown className="w-3 h-3 text-amber-600 shrink-0" />
+              )}
             </button>
 
             <button
@@ -1361,6 +1644,9 @@ export default function App() {
                     : 'Standard Wheel'
                   : 'Baamboozle'}
               </span>
+              {!userAccess.isPro && activeTool !== 'baamboozle' && (
+                <Crown className="w-3 h-3 text-amber-600 shrink-0" />
+              )}
             </button>
 
             <button
@@ -1739,6 +2025,7 @@ export default function App() {
           setEntries(importedEntries);
         }}
         onDownloadOfflineHtml={handleDownloadOfflineHtml}
+        canDownloadHtml={userAccess.isAdmin}
         onClose={() => setActiveModal('none')}
       />
 
@@ -1784,6 +2071,8 @@ export default function App() {
         accessError={userAccess.accessError}
         isAdmin={userAccess.isAdmin}
         isApproved={userAccess.isApproved}
+        isPro={userAccess.isPro}
+        billingConfig={userAccess.billingConfig}
         isPending={userAccess.isPending}
         isRejected={userAccess.isRejected}
         allUsers={userAccess.allUsers}
@@ -1793,10 +2082,14 @@ export default function App() {
         onSignOut={userAccess.signOutUser}
         onUpdateOwnProfile={userAccess.updateOwnProfile}
         onAdminUpdateUser={userAccess.adminUpdateUser}
+        onAdminSaveBillingConfig={userAccess.adminSaveBillingConfig}
+        onOpenUpgradePro={() => setUpgradeModal({ open: true })}
         onAdminDeleteUser={userAccess.adminDeleteUser}
         onLogSharedLink={userAccess.logSharedLink}
         onToggleSharedLinkActive={userAccess.toggleSharedLinkActive}
         onDeleteSharedLink={userAccess.deleteSharedLink}
+        notificationPermission={userAccess.notificationPermission}
+        onEnableBrowserNotifications={userAccess.enableBrowserNotifications}
         onNotify={showToast}
       />
 
@@ -1806,6 +2099,61 @@ export default function App() {
         onClose={() => setGuideModalOpen(false)}
         onSelectTool={handleSelectTool}
         onOpenAccess={() => setAccessModalOpen(true)}
+      />
+
+      <WelcomeOnboardingModal
+        open={shouldShowOnboarding}
+        language={settings.language}
+        authReady={userAccess.authReady}
+        user={userAccess.user}
+        profile={userAccess.profile}
+        profileLoading={userAccess.profileLoading}
+        authBusy={userAccess.authBusy}
+        accessError={userAccess.accessError}
+        isAdmin={userAccess.isAdmin}
+        isApproved={userAccess.isApproved}
+        isPro={userAccess.isPro}
+        isRejected={userAccess.isRejected}
+        billingConfig={userAccess.billingConfig}
+        reopenedByUser={welcomeReopened}
+        onSignIn={userAccess.signInWithGoogle}
+        onSignOut={userAccess.signOutUser}
+        onUpdateOwnProfile={userAccess.updateOwnProfile}
+        onSubmitPlan={userAccess.submitPlanRequest}
+        onComplete={() => {
+          if (!userAccess.isApproved) return;
+          setWelcomeOpen(false);
+          setWelcomeReopened(false);
+          try {
+            localStorage.setItem('pw_welcome_completed_v1', '1');
+          } catch {
+            // ignore
+          }
+        }}
+        onNotify={showToast}
+      />
+
+      <UpgradeProModal
+        open={upgradeModal.open}
+        language={settings.language}
+        lockedToolName={upgradeModal.toolName}
+        billingConfig={userAccess.billingConfig}
+        userEmail={userAccess.user?.email || ''}
+        userName={userAccess.profile?.displayName || userAccess.user?.displayName || ''}
+        userSchool={userAccess.profile?.school}
+        userNote={userAccess.profile?.note}
+        initialPaymentRef={userAccess.profile?.paymentRef}
+        paymentAlreadySubmitted={userAccess.profile?.paymentStatus === 'submitted'}
+        isPro={userAccess.isPro}
+        onClose={() => setUpgradeModal({ open: false })}
+        onSubmitPlan={(input) =>
+          userAccess.submitPlanRequest({
+            requestedPlan: input.requestedPlan,
+            paymentRef: input.paymentRef,
+            receiptDataUrl: input.receiptDataUrl,
+          })
+        }
+        onNotify={showToast}
       />
 
       <OfflineIndicator language={settings.language} />

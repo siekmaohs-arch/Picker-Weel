@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  BellRing,
   Clock,
   FileCode2,
   Folder,
@@ -15,6 +16,7 @@ import {
   Settings,
   Share2,
   ShieldCheck,
+  Smartphone,
   UserCheck,
   Volume2,
   VolumeX,
@@ -38,8 +40,10 @@ interface TopBarProps {
   onToggleFullscreen: () => void;
   onTogglePanel: () => void;
   onDownloadOfflineHtml: () => void;
+  canDownloadHtml?: boolean;
   onOpenAccess: () => void;
   onOpenGuide: () => void;
+  onOpenWelcome: () => void;
   accessState?: 'signedOut' | 'pending' | 'rejected' | 'approved' | 'admin';
   pendingApprovalsCount?: number;
 }
@@ -58,8 +62,10 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleFullscreen,
   onTogglePanel,
   onDownloadOfflineHtml,
+  canDownloadHtml = false,
   onOpenAccess,
   onOpenGuide,
+  onOpenWelcome,
   accessState = 'signedOut',
   pendingApprovalsCount = 0,
 }) => {
@@ -100,7 +106,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         }}
         className="flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#245308] rounded"
       >
-        <PickerWheelLogo size={34} />
+        <PickerWheelLogo size={38} />
         <div className="flex flex-col leading-tight text-left">
           <span className="font-display font-bold text-lg sm:text-xl tracking-tight text-[#181C16]">
             SmartClass KH
@@ -184,30 +190,33 @@ export const TopBar: React.FC<TopBarProps> = ({
                       : 'Sign In'}
           </span>
           {accessState === 'admin' && pendingApprovalsCount > 0 && (
-            <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-400 text-[#181C16] text-[10px] font-extrabold leading-none">
+            <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-400 text-[#181C16] text-[10px] font-extrabold leading-none inline-flex items-center gap-0.5 animate-pulse">
+              <BellRing className="w-2.5 h-2.5" />
               {pendingApprovalsCount}
             </span>
           )}
         </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            setToolsOpen(false);
-            onDownloadOfflineHtml();
-          }}
-          title={
-            language === 'km'
-              ? 'ទាញយកឯកសារ HTML ប្រើ Offline លើទូរសព្ទ iPad Tablet ឬ Laptop'
-              : 'Download standalone HTML for Smartphone, iPad, Tablet, or Laptop'
-          }
-          className="h-full px-2.5 sm:px-3.5 flex items-center gap-1.5 text-sm font-semibold text-[#245308] hover:bg-[#EEF5E7] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <FileCode2 className="w-4 h-4" />
-          <span className="hidden lg:inline">
-            {language === 'km' ? 'ទាញយក HTML' : 'Offline HTML'}
-          </span>
-        </button>
+        {canDownloadHtml && (
+          <button
+            type="button"
+            onClick={() => {
+              setToolsOpen(false);
+              onDownloadOfflineHtml();
+            }}
+            title={
+              language === 'km'
+                ? 'ទាញយកឯកសារ HTML ប្រើ Offline លើទូរសព្ទ iPad Tablet ឬ Laptop (Admin)'
+                : 'Download standalone HTML for Smartphone, iPad, Tablet, or Laptop (Admin)'
+            }
+            className="h-full px-2.5 sm:px-3.5 flex items-center gap-1.5 text-sm font-semibold text-[#245308] hover:bg-[#EEF5E7] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <FileCode2 className="w-4 h-4" />
+            <span className="hidden lg:inline">
+              {language === 'km' ? 'ទាញយក HTML' : 'Offline HTML'}
+            </span>
+          </button>
+        )}
 
         <button
           type="button"
@@ -379,18 +388,36 @@ export const TopBar: React.FC<TopBarProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  onDownloadOfflineHtml();
+                  onOpenWelcome();
                   setMenuOpen(false);
                 }}
                 className="w-full px-4 py-2.5 text-left text-sm text-[#1E231B] hover:bg-[#F3F6F0] flex items-center gap-2.5 cursor-pointer"
               >
-                <FileCode2 className="w-4 h-4 text-[#245308]" />
+                <Smartphone className="w-4 h-4 text-[#245308]" />
                 <span>
                   {language === 'km'
-                    ? 'ទាញយក HTML (Offline)'
-                    : 'Download Offline HTML'}
+                    ? 'ជ្រើសឧបករណ៍ & តម្លើង App'
+                    : 'Device Setup & Install'}
                 </span>
               </button>
+
+              {canDownloadHtml && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDownloadOfflineHtml();
+                    setMenuOpen(false);
+                  }}
+                  className="w-full px-4 py-2.5 text-left text-sm text-[#1E231B] hover:bg-[#F3F6F0] flex items-center gap-2.5 cursor-pointer"
+                >
+                  <FileCode2 className="w-4 h-4 text-[#245308]" />
+                  <span>
+                    {language === 'km'
+                      ? 'ទាញយក HTML (Offline)'
+                      : 'Download Offline HTML'}
+                  </span>
+                </button>
+              )}
 
               <button
                 type="button"

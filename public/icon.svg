@@ -1,10 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="112" fill="#E2E6DE"/>
-  <circle cx="256" cy="256" r="216" fill="#FFFFFF"/>
-  <path d="M256 256 L256 46 A210 210 0 0 0 46 256 Z" fill="#959F36"/>
-  <path d="M256 256 L466 256 A210 210 0 0 0 256 46 Z" fill="#F7B917"/>
-  <path d="M256 256 L256 466 A210 210 0 0 0 466 256 Z" fill="#FCEB8C"/>
-  <path d="M256 256 L46 256 A210 210 0 0 0 256 466 Z" fill="#245308"/>
-  <circle cx="256" cy="256" r="76" fill="#1E201D" stroke="#FFFFFF" stroke-width="14"/>
-  <text x="256" y="274" text-anchor="middle" fill="#FFFFFF" font-size="64" font-weight="800" font-family="system-ui, sans-serif">PW</text>
+  <rect width="512" height="512" rx="112" fill="#FFFFFF"/>
+  <!-- Outer segmented classroom wheel ring (brighter fresh palette) -->
+  <path d="M256 256 L256 76 A180 180 0 0 0 76 256 Z" fill="#1D8A24"/>
+  <path d="M256 256 L436 256 A180 180 0 0 0 256 76 Z" fill="#9ED622"/>
+  <path d="M256 256 L256 436 A180 180 0 0 0 436 256 Z" fill="#9ED622"/>
+  <path d="M256 256 L76 256 A180 180 0 0 0 256 436 Z" fill="#1D8A24"/>
+  <!-- Segment dividers -->
+  <path d="M256 64 V448 M64 256 H448 M120 120 L392 392 M392 120 L120 392" stroke="#FFFFFF" stroke-width="16"/>
+  <!-- Inner white cutout -->
+  <circle cx="256" cy="256" r="108" fill="#FFFFFF"/>
+  <!-- Graduation cap top -->
+  <path d="M256 64 L416 142 L256 220 L96 142 Z" fill="#1D8A24" stroke="#FFFFFF" stroke-width="14" stroke-linejoin="round"/>
+  <path d="M168 178 V224 C168 238 208 250 256 250 C304 250 344 238 344 224 V178 L256 220 Z" fill="#17741D" stroke="#FFFFFF" stroke-width="10" stroke-linejoin="round"/>
+  <!-- Tassel line -->
+  <path d="M256 142 L134 198" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round"/>
+  <!-- Radiant golden spark star -->
+  <path d="M256 218 L272 262 L316 278 L272 294 L256 338 L240 294 L196 278 L240 262 Z" fill="#FFC71F"/>
 </svg>

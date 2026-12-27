@@ -399,6 +399,45 @@
           "maxLength": 300,
           "description": "Optional request note or admin remark."
         },
+        "plan": {
+          "type": "string",
+          "enum": ["free", "pro"],
+          "description": "Active subscription tier controlled strictly by Admin (free or pro $5/year, discounted from $8)."
+        },
+        "requestedPlan": {
+          "type": "string",
+          "enum": ["free", "pro"],
+          "description": "Plan selected by the user during registration or upgrade request."
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["none", "submitted", "verified", "rejected"],
+          "description": "Payment verification status for the $5/year Pro plan."
+        },
+        "paymentRef": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Optional transaction reference, bank name, or payer phone submitted after scanning QR."
+        },
+        "receiptDataUrl": {
+          "type": "string",
+          "maxLength": 80000,
+          "description": "Compressed base64 JPEG/PNG/WebP data URL of the payment receipt screenshot captured or uploaded by the user."
+        },
+        "paymentSubmittedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user confirmed payment."
+        },
+        "planExpiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-validated expiration timestamp for the 1-year Pro plan set by Admin."
+        },
+        "maxDevices": {
+          "type": "integer",
+          "description": "Optional full-app access device allowance granted by Admin (bonus for Pro plan)."
+        },
         "approvedBy": {
           "type": "string",
           "maxLength": 160,
@@ -421,6 +460,67 @@
         }
       },
       "required": ["uid", "email", "displayName", "role", "status", "createdAt", "updatedAt"]
+    },
+    "BillingConfig": {
+      "title": "BillingConfig",
+      "description": "Admin-managed pricing and KHQR payment details displayed when users choose the $5/year Pro plan (discounted from $8).",
+      "type": "object",
+      "properties": {
+        "priceUsd": {
+          "type": "number",
+          "description": "Annual Pro subscription price in USD (default 5, discounted from 8)."
+        },
+        "durationMonths": {
+          "type": "integer",
+          "description": "Subscription duration in months (default 12)."
+        },
+        "proBonusText": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Optional bonus description for Pro plan subscribers."
+        },
+        "bankName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Bank or payment provider name (e.g., ABA Bank / KHQR)."
+        },
+        "accountName": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Account holder name for payment confirmation."
+        },
+        "accountNumber": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Bank account number or wallet ID."
+        },
+        "qrImageUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional HTTPS image URL for the Admin KHQR payment QR code."
+        },
+        "khqrPayload": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional KHQR text payload or payment link encoded into a scannable QR code."
+        },
+        "contactTelegram": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Optional Telegram username or URL for sending payment receipts."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Email or UID of the Admin who updated billing settings."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when billing settings were last updated."
+        }
+      },
+      "required": ["priceUsd", "durationMonths", "updatedBy", "updatedAt"]
     },
     "SharedLink": {
       "title": "SharedLink",
@@ -523,6 +623,10 @@
     "/sharedLinks/{linkId}": {
       "schema": { "$ref": "#/entities/SharedLink" },
       "description": "Student play links shared by approved users and Admins for centralized monitoring."
+    },
+    "/appConfig/{configId}": {
+      "schema": { "$ref": "#/entities/BillingConfig" },
+      "description": "Admin-managed billing settings (document id: billing) readable by verified signed-in users."
     }
   }
 }

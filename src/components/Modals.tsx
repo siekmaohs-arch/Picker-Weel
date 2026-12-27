@@ -441,6 +441,7 @@ interface FileModalProps {
   onDeleteSaved: (id: string) => void;
   onImportEntries: (title: string, imported: WheelEntry[]) => void;
   onDownloadOfflineHtml: () => void;
+  canDownloadHtml?: boolean;
   onClose: () => void;
 }
 
@@ -454,6 +455,7 @@ export const FileModal: React.FC<FileModalProps> = ({
   onDeleteSaved,
   onImportEntries,
   onDownloadOfflineHtml,
+  canDownloadHtml = false,
   onClose,
 }) => {
   if (!open) return null;
@@ -564,25 +566,27 @@ export const FileModal: React.FC<FileModalProps> = ({
             </label>
           </div>
 
-          {/* Standalone Offline HTML download banner */}
-          <button
-            type="button"
-            onClick={onDownloadOfflineHtml}
-            className="w-full p-3 bg-[#EEF5E7] hover:bg-[#E1EED4] border border-[#B9C4B0] rounded flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <FileCode2 className="w-5 h-5 text-[#245308] shrink-0" />
-              <div className="min-w-0">
-                <div className="text-xs font-bold text-[#181C16]">
-                  Download Standalone Offline HTML (.html)
-                </div>
-                <div className="text-[11px] text-[#4C5744]">
-                  Open directly on Smartphone, iPad, Tablet, or Laptop without internet.
+          {/* Standalone Offline HTML download banner (Admin only) */}
+          {canDownloadHtml && (
+            <button
+              type="button"
+              onClick={onDownloadOfflineHtml}
+              className="w-full p-3 bg-[#EEF5E7] hover:bg-[#E1EED4] border border-[#B9C4B0] rounded flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <FileCode2 className="w-5 h-5 text-[#245308] shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-[#181C16]">
+                    Download Standalone Offline HTML (.html)
+                  </div>
+                  <div className="text-[11px] text-[#4C5744]">
+                    Open directly on Smartphone, iPad, Tablet, or Laptop without internet.
+                  </div>
                 </div>
               </div>
-            </div>
-            <Download className="w-4 h-4 text-[#245308] shrink-0" />
-          </button>
+              <Download className="w-4 h-4 text-[#245308] shrink-0" />
+            </button>
+          )}
 
           {/* Saved Wheels List */}
           <div>

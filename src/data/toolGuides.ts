@@ -22,12 +22,12 @@ export const TOOL_GUIDES: ToolGuideItem[] = [
     stepsKm: [
       'វាយ ឬបិទភ្ជាប់ឈ្មោះសិស្សនៅផ្ទាំងបញ្ជីខាងស្ដាំ (ឬនាំចូលពី Excel/CSV)។',
       'ចុចកណ្ដាលកង់ ឬចុច Spacebar ដើម្បីបង្វិលជ្រើសឈ្មោះដោយចៃដន្យ។',
-      'អាចលាក់ឈ្មោះអ្នកឈ្នះ ឬទាញយក Offline HTML ប្រើលើឧបករណ៍ផ្សេងបាន។',
+      'អាចលាក់ឈ្មោះអ្នកឈ្នះ ឬរក្សាទុកបញ្ជីឈ្មោះលើ Browser សម្រាប់ប្រើពេលក្រោយ។',
     ],
     stepsEn: [
       'Type or paste names in the right panel (or import from Excel/CSV).',
       'Click the wheel center or press Spacebar to spin randomly.',
-      'Hide winners to avoid repeats, or export a portable Offline HTML file.',
+      'Hide winners to avoid repeats, or save rosters locally in your browser.',
     ],
     tipKm: 'ប្រើបាន ១០០% ដោយគ្មានអ៊ីនធឺណិត (Offline)។',
     tipEn: 'Works 100% offline with no internet required.',

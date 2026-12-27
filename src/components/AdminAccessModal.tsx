@@ -1,13 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import {
+  Bell,
+  BellRing,
   Check,
   CheckCircle2,
   Clock,
   Copy,
+  CreditCard,
+  Crown,
   ExternalLink,
   Link2,
   LogOut,
+  Mail,
   Pencil,
   Plus,
   QrCode,
@@ -30,6 +35,19 @@ import type {
   UserProfileRecord,
   UserRole,
 } from '../hooks/useUserAccess';
+import {
+  BrowserNotifyPermission,
+  buildAdminMailtoHref,
+  buildApprovalRequestMessage,
+  copyTextSafely,
+} from '../utils/adminNotify';
+import {
+  BillingConfig,
+  DEFAULT_BILLING_CONFIG,
+  PaymentStatus,
+  SubscriptionPlan,
+} from '../data/plans';
+import { PreLoginPlanGate } from './PreLoginPlanGate';
 
 const STORAGE_PUBLIC_URL_KEY = 'pw_menti_public_url_v1';
 
@@ -43,6 +61,8 @@ interface AdminAccessModalProps {
   accessError: string | null;
   isAdmin: boolean;
   isApproved: boolean;
+  isPro?: boolean;
+  billingConfig?: BillingConfig;
   isPending: boolean;
   isRejected: boolean;
   allUsers: UserProfileRecord[];
@@ -57,12 +77,24 @@ interface AdminAccessModalProps {
   }) => Promise<boolean>;
   onAdminUpdateUser: (
     targetUid: string,
-    updates: { role?: UserRole; status?: UserApprovalStatus; note?: string }
+    updates: {
+      role?: UserRole;
+      status?: UserApprovalStatus;
+      plan?: SubscriptionPlan;
+      paymentStatus?: PaymentStatus;
+      durationMonths?: number;
+      maxDevices?: number;
+      note?: string;
+    }
   ) => Promise<boolean>;
+  onAdminSaveBillingConfig?: (next: BillingConfig) => Promise<boolean>;
+  onOpenUpgradePro?: () => void;
   onAdminDeleteUser: (targetUid: string) => Promise<boolean>;
   onLogSharedLink: (input: LogSharedLinkInput) => Promise<string | null>;
   onToggleSharedLinkActive: (linkId: string, nextActive: boolean) => Promise<boolean>;
   onDeleteSharedLink: (linkId: string) => Promise<boolean>;
+  notificationPermission?: BrowserNotifyPermission;
+  onEnableBrowserNotifications?: () => Promise<BrowserNotifyPermission>;
   onNotify: (msg: string) => void;
 }
 
@@ -151,6 +183,8 @@ export const AdminAccessModal: React.FC<AdminAccessModalProps> = ({
   accessError,
   isAdmin,
   isApproved,
+  isPro = false,
+  billingConfig = DEFAULT_BILLING_CONFIG,
   isPending,
   isRejected,
   allUsers,
@@ -160,14 +194,20 @@ export const AdminAccessModal: React.FC<AdminAccessModalProps> = ({
   onSignOut,
   onUpdateOwnProfile,
   onAdminUpdateUser,
+  onAdminSaveBillingConfig,
+  onOpenUpgradePro,
   onAdminDeleteUser,
   onLogSharedLink,
   onToggleSharedLinkActive,
   onDeleteSharedLink,
+  notificationPermission = 'default',
+  onEnableBrowserNotifications,
   onNotify,
 }) => {
   const isKm = language === 'km';
-  const [activeTab, setActiveTab] = useState<'users' | 'links' | 'share'>('users');
+  const [activeTab, setActiveTab] = useState<'users' | 'links' | 'share' | 'billing'>('users');
+  const [billingDraft, setBillingDraft] = useState<BillingConfig>(billingConfig);
+  const [savingBilling, setSavingBilling] = useState(false);
   const [userFilter, setUserFilter] = useState<'all' | UserApprovalStatus>('all');
   const [toolFilter, setToolFilter] = useState<'all' | ShareableTool>('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -190,20 +230,31 @@ export const AdminAccessModal: React.FC<AdminAccessModalProps> = ({
   const [qrTarget, setQrTarget] = useState<{ title: string; code: string; url: string } | null>(null);
   const [qrImage, setQrImage] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [receiptLightbox, setReceiptLightbox] = useState<{
+    name: string;
+    email: string;
+    ref?: string;
+    src: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!open) return;
     if (isAdmin) {
-      setActiveTab((prev) => (prev === 'users' || prev === 'links' || prev === 'share' ? prev : 'users'));
+      setActiveTab((prev) =>
+        prev === 'users' || prev === 'links' || prev === 'share' || prev === 'billing'
+          ? prev
+          : 'users'
+      );
     } else {
       setActiveTab('share');
     }
+    setBillingDraft(billingConfig);
     try {
       setPublicBaseUrl(localStorage.getItem(STORAGE_PUBLIC_URL_KEY) || '');
     } catch {
       // ignore
     }
-  }, [open, isAdmin]);
+  }, [open, isAdmin, billingConfig]);
 
   useEffect(() => {
     if (profile) {
@@ -357,7 +408,7 @@ export const AdminAccessModal: React.FC<AdminAccessModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={isKm ? 'គ្រប់គ្រង Admin និង User' : 'Admin and User Management'}
-      onClick={onClose}
+      onClick={isApproved ? onClose : undefined}
     >
       <div
         className="w-full max-w-4xl max-h-[90vh] bg-white border border-[#C6D1BD] rounded-lg shadow-2xl flex flex-col overflow-hidden"
@@ -386,14 +437,16 @@ export const AdminAccessModal: React.FC<AdminAccessModalProps> = ({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded hover:bg-white/15 transition-colors cursor-pointer"
-            aria-label="Close"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          {isApproved && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded hover:bg-white/15 transition-colors cursor-pointer"
+              aria-label="Close"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
         </div>
 
         {/* Body */}
@@ -404,57 +457,17 @@ export const AdminAccessModal: React.FC<AdminAccessModalProps> = ({
             </div>
           )}
 
-          {/* Signed-out view */}
+          {/* Signed-out view: Choose Free or Paid (+ Receipt) BEFORE Google Sign-In */}
           {!user ? (
-            <div className="max-w-md mx-auto bg-white border border-[#D4DCD0] rounded-lg p-6 text-center shadow-sm">
-              <div className="w-14 h-14 mx-auto mb-3 rounded-full bg-[#EBF5E3] text-[#245308] flex items-center justify-center">
-                <Shield className="w-7 h-7" />
-              </div>
-              <h3 className="font-display font-bold text-lg text-[#181C16] mb-1.5">
-                {isKm ? 'ចូលគណនី Google (Admin / User)' : 'Sign in with Google'}
-              </h3>
-              <p className="text-sm text-[#4C5744] leading-relaxed mb-5">
-                {isKm
-                  ? 'ចូលគណនីដើម្បីស្នើសុំសិទ្ធិដាក់លីងឱ្យសិស្សចូលលេង (User ថ្មីត្រូវរង់ចាំ Admin អនុម័ត)។ សម្រាប់ Admin សូមចូលដោយអ៊ីមែលគ្រប់គ្រង។'
-                  : 'Sign in to request permission to publish and track student play links. New users wait for Admin approval.'}
-              </p>
-
-              <button
-                type="button"
-                onClick={onSignIn}
-                disabled={authBusy}
-                className="w-full py-2.5 px-4 rounded-md bg-[#245308] hover:bg-[#1B3F06] disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
-              >
-                <UserCheck className="w-4 h-4" />
-                <span>
-                  {authBusy
-                    ? isKm
-                      ? 'កំពុងភ្ជាប់...'
-                      : 'Signing in...'
-                    : isKm
-                      ? 'ចូលដោយគណនី Google'
-                      : 'Continue with Google'}
-                </span>
-              </button>
-
-              <div className="mt-4 pt-4 border-t border-[#E6ECE2] text-left text-xs text-[#4C5744] space-y-1">
-                <div className="flex items-start gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#245308] shrink-0 mt-0.5" />
-                  <span>
-                    {isKm
-                      ? 'សិស្សបើក Link / ស្កេន QR ចូលលេងបានភ្លាម មិនបាច់ Login ទេ'
-                      : 'Students can open shared links and QR codes with no login required.'}
-                  </span>
-                </div>
-                <div className="flex items-start gap-2">
-                  <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
-                  <span>
-                    {isKm
-                      ? 'ឧបករណ៍ក្នុងថ្នាក់ (កង់វិល, ចែកក្រុម, ស្ទូចត្រី, នាឡិកា) ប្រើ Offline បានធម្មតា'
-                      : 'Classroom tools (Wheel, Teams, Fishing, Timer) work offline without signing in.'}
-                  </span>
-                </div>
-              </div>
+            <div className="max-w-3xl mx-auto">
+              <PreLoginPlanGate
+                language={language}
+                billingConfig={billingConfig}
+                authBusy={authBusy}
+                onSignIn={onSignIn}
+                onNotify={onNotify}
+                showStudentHints
+              />
             </div>
           ) : (
             <>
@@ -513,7 +526,24 @@ export const AdminAccessModal: React.FC<AdminAccessModalProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {isApproved && !isAdmin && !isPro && onOpenUpgradePro && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenUpgradePro();
+                      }}
+                      className="px-3 py-1.5 rounded bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Crown className="w-3.5 h-3.5" />
+                      <span>
+                        {isKm
+                          ? `ដំឡើង Pro ($${billingConfig.priceUsd}/ឆ្នាំ)`
+                          : `Upgrade Pro ($${billingConfig.priceUsd}/yr)`}
+                      </span>
+                    </button>
+                  )}
                   {isApproved && (
                     <button
                       type="button"
@@ -698,6 +728,50 @@ export const AdminAccessModal: React.FC<AdminAccessModalProps> = ({
                       </button>
                     </div>
                   </form>
+
+                  {/* Instant Notify Admin helper */}
+                  <div className="mt-4 pt-4 border-t border-[#E6ECE2] flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-bold text-[#181C16] mr-1">
+                      {isKm ? 'ជូនដំណឹង Admin ភ្លាមៗ៖' : 'Notify Admin now:'}
+                    </span>
+                    <a
+                      href={buildAdminMailtoHref({
+                        displayName: editName || profile?.displayName || user.displayName || '',
+                        email: user.email || '',
+                        school: editSchool || profile?.school || '',
+                        note: editNote || profile?.note || '',
+                        isKm,
+                      })}
+                      className="px-3 py-1.5 rounded bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                    >
+                      <Mail className="w-3.5 h-3.5" />
+                      <span>{isKm ? 'ផ្ញើ Email ជូន Admin' : 'Email Admin'}</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const msg = buildApprovalRequestMessage({
+                          displayName: editName || profile?.displayName || user.displayName || '',
+                          email: user.email || '',
+                          school: editSchool || profile?.school || '',
+                          note: editNote || profile?.note || '',
+                          isKm,
+                        });
+                        const ok = await copyTextSafely(msg);
+                        if (ok) {
+                          onNotify(
+                            isKm
+                              ? 'បានចម្លងសារស្នើសុំ! សូមផ្ញើទៅ Admin តាម Telegram / Messenger'
+                              : 'Request message copied!'
+                          );
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded border border-[#C6D1BD] bg-[#F7FAF4] hover:bg-[#EBF3E5] text-[#245308] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>{isKm ? 'ចម្លងសារស្នើសុំ' : 'Copy Request Message'}</span>
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -812,11 +886,79 @@ export const AdminAccessModal: React.FC<AdminAccessModalProps> = ({
                         {isKm ? 'ដាក់លីងឱ្យសិស្សចូលលេង' : 'Share Student Link'}
                       </span>
                     </button>
+
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('billing')}
+                        className={`px-3.5 py-2 rounded-md text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                          activeTab === 'billing'
+                            ? 'bg-amber-600 text-white'
+                            : 'bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100'
+                        }`}
+                      >
+                        <CreditCard className="w-3.5 h-3.5" />
+                        <span>{isKm ? 'តម្លៃ & KHQR' : 'Pricing & KHQR'}</span>
+                      </button>
+                    )}
                   </div>
 
                   {/* Tab 1: Admin Users & Approvals */}
                   {isAdmin && activeTab === 'users' && (
                     <div className="space-y-3">
+                      {/* Admin real-time alert controls */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F7FAF4] border border-[#C6D1BD] rounded-lg px-3.5 py-2.5">
+                        <div className="flex items-center gap-2 text-xs text-[#2B3326] min-w-0">
+                          {notificationPermission === 'granted' ? (
+                            <BellRing className="w-4 h-4 text-emerald-700 shrink-0" />
+                          ) : (
+                            <Bell className="w-4 h-4 text-amber-700 shrink-0" />
+                          )}
+                          <span className="font-semibold">
+                            {notificationPermission === 'granted'
+                              ? isKm
+                                ? 'បានបើកការជូនដំណឹងលើឧបករណ៍ — អ្នកនឹងទទួលដំណឹងភ្លាមៗពេលមាន User ថ្មីចុះឈ្មោះ'
+                                : 'Device alerts ON — you will be notified immediately on new sign-ups'
+                              : isKm
+                                ? 'បើកការជូនដំណឹងលើឧបករណ៍ ដើម្បីដឹងភ្លាមៗពេលមាន User ថ្មីចុះឈ្មោះ'
+                                : 'Turn on device alerts to get notified instantly on new sign-ups'}
+                          </span>
+                        </div>
+                        {onEnableBrowserNotifications &&
+                          notificationPermission !== 'granted' &&
+                          notificationPermission !== 'unsupported' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void onEnableBrowserNotifications();
+                              }}
+                              className="px-3 py-1.5 rounded bg-[#245308] hover:bg-[#1B3F06] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                            >
+                              <BellRing className="w-3.5 h-3.5" />
+                              <span>{isKm ? 'បើកដំណឹងលើឧបករណ៍' : 'Enable Alerts'}</span>
+                            </button>
+                          )}
+                      </div>
+
+                      {stats.pending > 0 && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 bg-amber-50 border border-amber-300 rounded-lg px-3.5 py-2.5">
+                          <div className="text-xs font-bold text-amber-900">
+                            {isKm
+                              ? `🔔 មានសំណើចុះឈ្មោះ ${stats.pending} នាក់ កំពុងរង់ចាំ Approve!`
+                              : `🔔 ${stats.pending} registration request(s) waiting for approval!`}
+                          </div>
+                          {userFilter !== 'pending' && (
+                            <button
+                              type="button"
+                              onClick={() => setUserFilter('pending')}
+                              className="px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer"
+                            >
+                              {isKm ? 'បង្ហាញតែអ្នករង់ចាំ' : 'Show Pending Only'}
+                            </button>
+                          )}
+                        </div>
+                      )}
+
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap gap-1.5">
                           {(['all', 'pending', 'approved', 'rejected'] as const).map((st) => (
@@ -906,11 +1048,68 @@ export const AdminAccessModal: React.FC<AdminAccessModalProps> = ({
                                             ? 'រង់ចាំអនុម័ត'
                                             : 'Pending'}
                                     </span>
+                                    <span
+                                      className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded border inline-flex items-center gap-0.5 ${
+                                        u.plan === 'pro'
+                                          ? 'bg-amber-200 text-amber-950 border-amber-400'
+                                          : 'bg-[#F2F5EF] text-[#4C5744] border-[#CBD4C4]'
+                                      }`}
+                                    >
+                                      {u.plan === 'pro' && <Crown className="w-2.5 h-2.5" />}
+                                      {u.plan === 'pro'
+                                        ? `PRO $${billingConfig.priceUsd}/yr`
+                                        : 'FREE'}
+                                    </span>
+                                    {u.paymentStatus === 'submitted' && (
+                                      <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-orange-100 text-orange-900 border border-orange-400">
+                                        {isKm
+                                          ? `បានបង់ប្រាក់$${billingConfig.priceUsd}!`
+                                          : `Paid $${billingConfig.priceUsd}!`}
+                                      </span>
+                                    )}
                                   </div>
                                   <p className="text-xs text-[#596452] truncate mt-0.5">
                                     {u.email}
                                     {u.school ? ` • ${u.school}` : ''}
                                   </p>
+                                  {(u.paymentRef || u.requestedPlan === 'pro' || u.receiptDataUrl) && (
+                                    <div className="mt-1 bg-amber-50 px-2 py-1.5 rounded border border-amber-200 flex flex-wrap items-center justify-between gap-2">
+                                      <p className="text-xs font-semibold text-amber-900">
+                                        {isKm ? 'សំណើគម្រោង៖ ' : 'Requested: '}
+                                        {u.requestedPlan === 'pro'
+                                          ? `Pro ($${billingConfig.priceUsd}/1 ${isKm ? 'ឆ្នាំ' : 'year'})`
+                                          : 'Free'}
+                                        {u.paymentRef ? ` • Ref: ${u.paymentRef}` : ''}
+                                        {u.plan === 'pro' && u.planExpiresAt
+                                          ? ` • ${isKm ? 'ផុតកំណត់៖ ' : 'Expires: '}${formatDate(u.planExpiresAt)}`
+                                          : ''}
+                                        {u.plan === 'pro' && u.maxDevices
+                                          ? ` • ${u.maxDevices} ${isKm ? 'ឧបករណ៍' : 'devices'}`
+                                          : ''}
+                                      </p>
+                                      {u.receiptDataUrl && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setReceiptLightbox({
+                                              name: u.displayName,
+                                              email: u.email,
+                                              ref: u.paymentRef,
+                                              src: u.receiptDataUrl || '',
+                                            })
+                                          }
+                                          className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-white hover:bg-amber-100 border border-amber-400 text-amber-950 text-[11px] font-bold cursor-pointer shrink-0"
+                                        >
+                                          <img
+                                            src={u.receiptDataUrl}
+                                            alt="Receipt"
+                                            className="w-6 h-6 rounded object-cover border border-amber-300"
+                                          />
+                                          <span>{isKm ? 'មើលវិក្កយបត្រ' : 'View Receipt'}</span>
+                                        </button>
+                                      )}
+                                    </div>
+                                  )}
                                   {u.note && (
                                     <p className="text-xs text-[#3F4A37] mt-1 bg-[#F6F8F4] px-2 py-1 rounded border border-[#E4EAE0]">
                                       {u.note}
@@ -925,16 +1124,55 @@ export const AdminAccessModal: React.FC<AdminAccessModalProps> = ({
                                 <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                                   {!isRootAdmin && (
                                     <>
+                                      {(u.status !== 'approved' || u.plan !== 'pro' || u.paymentStatus === 'submitted') && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            onAdminUpdateUser(u.uid, {
+                                              status: 'approved',
+                                              plan: 'pro',
+                                              paymentStatus: 'verified',
+                                              durationMonths: billingConfig.durationMonths,
+                                              maxDevices: 5,
+                                            })
+                                          }
+                                          className="px-2.5 py-1.5 rounded bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                                        >
+                                          <Crown className="w-3.5 h-3.5" />
+                                          <span>
+                                            {isKm
+                                              ? `Approve Pro ($${billingConfig.priceUsd}/ឆ្នាំ)`
+                                              : `Approve Pro`}
+                                          </span>
+                                        </button>
+                                      )}
                                       {u.status !== 'approved' && (
                                         <button
                                           type="button"
                                           onClick={() =>
-                                            onAdminUpdateUser(u.uid, { status: 'approved' })
+                                            onAdminUpdateUser(u.uid, {
+                                              status: 'approved',
+                                              plan: 'free',
+                                            })
                                           }
                                           className="px-2.5 py-1.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
                                         >
                                           <CheckCircle2 className="w-3.5 h-3.5" />
-                                          <span>{isKm ? 'អនុម័ត' : 'Approve'}</span>
+                                          <span>{isKm ? 'Approve Free' : 'Approve Free'}</span>
+                                        </button>
+                                      )}
+                                      {u.status === 'approved' && u.plan === 'pro' && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            onAdminUpdateUser(u.uid, {
+                                              plan: 'free',
+                                              paymentStatus: 'none',
+                                            })
+                                          }
+                                          className="px-2.5 py-1.5 rounded border border-[#C6D1BD] bg-white hover:bg-[#F3F6F0] text-[#4C5744] text-xs font-semibold cursor-pointer"
+                                        >
+                                          {isKm ? 'ប្ដូរទៅ Free' : 'Set Free'}
                                         </button>
                                       )}
                                       {u.status !== 'rejected' && (
@@ -1257,6 +1495,214 @@ export const AdminAccessModal: React.FC<AdminAccessModalProps> = ({
                       </div>
                     </form>
                   )}
+
+                  {/* Tab 4: Admin Pricing & KHQR Settings */}
+                  {isAdmin && activeTab === 'billing' && (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!onAdminSaveBillingConfig) return;
+                        setSavingBilling(true);
+                        try {
+                          await onAdminSaveBillingConfig(billingDraft);
+                        } finally {
+                          setSavingBilling(false);
+                        }
+                      }}
+                      className="bg-white border border-amber-300 rounded-lg p-4 sm:p-5 space-y-4 shadow-sm"
+                    >
+                      <div>
+                        <h3 className="font-display font-bold text-base text-[#181C16] flex items-center gap-2">
+                          <CreditCard className="w-5 h-5 text-amber-700" />
+                          <span>
+                            {isKm
+                              ? `កំណត់តម្លៃ Pro ($${billingDraft.priceUsd} / ១ ឆ្នាំ) និង QR បង់ប្រាក់ (KHQR)`
+                              : `Configure Pro Pricing ($${billingDraft.priceUsd} / Year) & KHQR Payment`}
+                          </span>
+                        </h3>
+                        <p className="text-xs text-[#596452] mt-0.5">
+                          {isKm
+                            ? 'ព័ត៌មាននេះនឹងបង្ហាញដល់អ្នកប្រើប្រាស់ពេលពួកគេជ្រើសរើសគម្រោងបង់ថ្លៃ Pro និងស្គែនបង់ប្រាក់។'
+                            : 'Displayed automatically when users pick the Paid Pro plan and scan to pay.'}
+                        </p>
+                      </div>
+
+                      <div className="grid sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-semibold text-[#343E2D] mb-1">
+                            {isKm ? 'តម្លៃ (USD)' : 'Price (USD)'}
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={1000}
+                            step="0.5"
+                            required
+                            value={billingDraft.priceUsd}
+                            onChange={(e) =>
+                              setBillingDraft((prev) => ({
+                                ...prev,
+                                priceUsd: Number(e.target.value) || 5,
+                              }))
+                            }
+                            className="w-full px-3 py-2 text-sm border border-[#C6D1BD] rounded bg-white focus:outline-none focus:border-amber-600"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-[#343E2D] mb-1">
+                            {isKm ? 'រយៈពេល (ខែ)' : 'Duration (Months)'}
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={60}
+                            required
+                            value={billingDraft.durationMonths}
+                            onChange={(e) =>
+                              setBillingDraft((prev) => ({
+                                ...prev,
+                                durationMonths: Number(e.target.value) || 12,
+                              }))
+                            }
+                            className="w-full px-3 py-2 text-sm border border-[#C6D1BD] rounded bg-white focus:outline-none focus:border-amber-600"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-[#343E2D] mb-1">
+                            {isKm ? 'ឈ្មោះធនាគារ / KHQR' : 'Bank Name / KHQR'}
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={80}
+                            placeholder="ABA Bank / KHQR"
+                            value={billingDraft.bankName}
+                            onChange={(e) =>
+                              setBillingDraft((prev) => ({ ...prev, bankName: e.target.value }))
+                            }
+                            className="w-full px-3 py-2 text-sm border border-[#C6D1BD] rounded bg-white focus:outline-none focus:border-amber-600"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-[#343E2D] mb-1">
+                            {isKm ? 'ឈ្មោះម្ចាស់គណនី' : 'Account Holder Name'}
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={100}
+                            placeholder="SIEK MAO"
+                            value={billingDraft.accountName}
+                            onChange={(e) =>
+                              setBillingDraft((prev) => ({ ...prev, accountName: e.target.value }))
+                            }
+                            className="w-full px-3 py-2 text-sm border border-[#C6D1BD] rounded bg-white focus:outline-none focus:border-amber-600"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-[#343E2D] mb-1">
+                            {isKm ? 'លេខគណនីធនាគារ' : 'Account Number'}
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={60}
+                            placeholder="000 000 000"
+                            value={billingDraft.accountNumber}
+                            onChange={(e) =>
+                              setBillingDraft((prev) => ({
+                                ...prev,
+                                accountNumber: e.target.value,
+                              }))
+                            }
+                            className="w-full px-3 py-2 text-sm font-mono border border-[#C6D1BD] rounded bg-white focus:outline-none focus:border-amber-600"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-[#343E2D] mb-1">
+                            {isKm ? 'Telegram សម្រាប់ផ្ញើវិក្កយបត្រ (ស្រេចចិត្ត)' : 'Telegram for Receipts (optional)'}
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={160}
+                            placeholder="@username ឬ https://t.me/..."
+                            value={billingDraft.contactTelegram}
+                            onChange={(e) =>
+                              setBillingDraft((prev) => ({
+                                ...prev,
+                                contactTelegram: e.target.value,
+                              }))
+                            }
+                            className="w-full px-3 py-2 text-sm border border-[#C6D1BD] rounded bg-white focus:outline-none focus:border-amber-600"
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="block text-xs font-semibold text-[#343E2D] mb-1">
+                            {isKm
+                              ? 'តំណរូបភាព KHQR (HTTPS URL — ស្រេចចិត្ត)'
+                              : 'KHQR Image URL (https://... — optional)'}
+                          </label>
+                          <input
+                            type="url"
+                            maxLength={1000}
+                            placeholder="https://.../my-khqr.png"
+                            value={billingDraft.qrImageUrl}
+                            onChange={(e) =>
+                              setBillingDraft((prev) => ({ ...prev, qrImageUrl: e.target.value }))
+                            }
+                            className="w-full px-3 py-2 text-xs font-mono border border-[#C6D1BD] rounded bg-white focus:outline-none focus:border-amber-600"
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="block text-xs font-semibold text-[#343E2D] mb-1">
+                            {isKm
+                              ? 'កូដ KHQR ឬតំណបង់ប្រាក់ (បើគ្មានរូបភាព ប្រព័ន្ធនឹងបង្កើត QR ស្វ័យប្រវត្តិ)'
+                              : 'KHQR Payload or Payment Link (auto-generates QR if no image URL)'}
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={500}
+                            placeholder="https://pay.ababank.com/..."
+                            value={billingDraft.khqrPayload}
+                            onChange={(e) =>
+                              setBillingDraft((prev) => ({ ...prev, khqrPayload: e.target.value }))
+                            }
+                            className="w-full px-3 py-2 text-xs font-mono border border-[#C6D1BD] rounded bg-white focus:outline-none focus:border-amber-600"
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="block text-xs font-semibold text-[#343E2D] mb-1">
+                            {isKm ? 'សារអត្ថប្រយោជន៍បន្ថែមសម្រាប់ Pro' : 'Pro Bonus Description'}
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={240}
+                            value={billingDraft.proBonusText}
+                            onChange={(e) =>
+                              setBillingDraft((prev) => ({
+                                ...prev,
+                                proBonusText: e.target.value,
+                              }))
+                            }
+                            className="w-full px-3 py-2 text-sm border border-[#C6D1BD] rounded bg-white focus:outline-none focus:border-amber-600"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex justify-end">
+                        <button
+                          type="submit"
+                          disabled={savingBilling}
+                          className="px-4 py-2.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-60"
+                        >
+                          {savingBilling
+                            ? isKm
+                              ? 'កំពុងរក្សាទុក...'
+                              : 'Saving...'
+                            : isKm
+                              ? 'រក្សាទុកការកំណត់តម្លៃ & KHQR'
+                              : 'Save Pricing & KHQR Settings'}
+                        </button>
+                      </div>
+                    </form>
+                  )}
                 </div>
               )}
             </>
@@ -1311,6 +1757,46 @@ export const AdminAccessModal: React.FC<AdminAccessModalProps> = ({
                   {copiedId === 'qr-modal' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{isKm ? 'ចម្លង' : 'Copy'}</span>
                 </button>
+              </div>
+            </div>
+          </div>
+        )}
+        {/* Receipt Lightbox Modal */}
+        {receiptLightbox && (
+          <div
+            className="fixed inset-0 z-70 bg-black/75 flex items-center justify-center p-4"
+            onClick={() => setReceiptLightbox(null)}
+          >
+            <div
+              className="w-full max-w-lg bg-white rounded-xl border border-[#C6D1BD] p-4 shadow-2xl space-y-3"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h4 className="font-display font-bold text-base text-[#181C16] truncate">
+                    {isKm ? 'វិក្កយបត្របង់ប្រាក់៖ ' : 'Payment Receipt: '}
+                    {receiptLightbox.name}
+                  </h4>
+                  <p className="text-xs text-[#596452] truncate">
+                    {receiptLightbox.email}
+                    {receiptLightbox.ref ? ` • ${receiptLightbox.ref}` : ''}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReceiptLightbox(null)}
+                  className="p-1 rounded hover:bg-gray-100 cursor-pointer shrink-0"
+                  aria-label="Close"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="bg-[#F6F8F4] rounded-lg border border-[#DCE2D6] p-2 flex items-center justify-center">
+                <img
+                  src={receiptLightbox.src}
+                  alt="Submitted payment receipt"
+                  className="max-h-[65vh] w-auto object-contain rounded"
+                />
               </div>
             </div>
           </div>

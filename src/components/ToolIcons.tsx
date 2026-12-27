@@ -6,37 +6,45 @@ interface ToolIconProps {
   size?: number;
 }
 
-export const PickerWheelLogo: React.FC<{ size?: number }> = ({ size = 32 }) => (
+export const SmartClassLogo: React.FC<{ size?: number; className?: string }> = ({
+  size = 34,
+  className = '',
+}) => (
+  <img
+    src="/smartclass-kh-logo.png"
+    alt="SmartClass KH Logo"
+    width={size}
+    height={size}
+    referrerPolicy="no-referrer"
+    draggable={false}
+    className={`object-contain rounded-lg shrink-0 select-none ${className}`}
+  />
+);
+
+export const PickerWheelLogo: React.FC<{ size?: number; className?: string }> = ({
+  size = 32,
+  className = '',
+}) => <SmartClassLogo size={size} className={className} />;
+
+const PickerWheelToolSvg: React.FC<{ size?: number }> = ({ size = 28 }) => (
   <svg width={size} height={size} viewBox="0 0 36 36" fill="none" aria-hidden="true">
     <circle cx="18" cy="18" r="17" fill="#FFFFFF" />
-    {/* Top-left forest green */}
     <path d="M18 18 L18 2 A16 16 0 0 0 2 18 Z" fill="#959F36" />
-    {/* Top-right warm gold */}
     <path d="M18 18 L34 18 A16 16 0 0 0 18 2 Z" fill="#F7B917" />
-    {/* Bottom-right soft cream */}
     <path d="M18 18 L18 34 A16 16 0 0 0 34 18 Z" fill="#FCEB8C" />
-    {/* Bottom-left deep forest */}
     <path d="M18 18 L2 18 A16 16 0 0 0 18 34 Z" fill="#245308" />
-    {/* Center PW hub */}
-    <circle cx="18" cy="18" r="6.2" fill="#1E201D" stroke="#FFFFFF" strokeWidth="1.2" />
-    <text
-      x="18"
-      y="20"
-      textAnchor="middle"
-      fill="#FFFFFF"
-      fontSize="5.4"
-      fontWeight="700"
-      fontFamily="Outfit, sans-serif"
-    >
-      PW
-    </text>
+    <circle cx="18" cy="18" r="5.5" fill="#FFFFFF" stroke="#245308" strokeWidth="1.4" />
+    <path
+      d="M18 13.8 L19.2 16.8 L22.2 18 L19.2 19.2 L18 22.2 L16.8 19.2 L13.8 18 L16.8 16.8 Z"
+      fill="#F7B917"
+    />
   </svg>
 );
 
 export const ToolIcon: React.FC<ToolIconProps> = ({ toolId, size = 28 }) => {
   switch (toolId) {
     case 'picker':
-      return <PickerWheelLogo size={size} />;
+      return <PickerWheelToolSvg size={size} />;
 
     case 'team':
       return (

@@ -47,12 +47,25 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'approved');
     }
 
-    // ─── User Profiles & Admin Approval ──────────────────────────────────
+    function isProOrAdmin() {
+      return isAdmin()
+        || (isVerifiedUser()
+            && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'approved'
+            && 'plan' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.plan == 'pro'
+            && (!('planExpiresAt' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+                || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.planExpiresAt > request.time));
+    }
+
+    // ─── User Profiles, Plans & Admin Approval ───────────────────────────
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'status', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
           'uid', 'email', 'displayName', 'photoURL',
           'role', 'status', 'school', 'note',
+          'plan', 'requestedPlan', 'paymentStatus', 'paymentRef', 'receiptDataUrl',
+          'paymentSubmittedAt', 'planExpiresAt', 'maxDevices',
           'approvedBy', 'approvedAt', 'createdAt', 'updatedAt'
         ])
         && data.uid is string && isValidId(data.uid)
@@ -63,6 +76,14 @@ service cloud.firestore {
         && data.status in ['pending', 'approved', 'rejected']
         && (!('school' in data) || (data.school is string && data.school.size() <= 120))
         && (!('note' in data) || (data.note is string && data.note.size() <= 300))
+        && (!('plan' in data) || data.plan in ['free', 'pro'])
+        && (!('requestedPlan' in data) || data.requestedPlan in ['free', 'pro'])
+        && (!('paymentStatus' in data) || data.paymentStatus in ['none', 'submitted', 'verified', 'rejected'])
+        && (!('paymentRef' in data) || (data.paymentRef is string && data.paymentRef.size() <= 100))
+        && (!('receiptDataUrl' in data) || (data.receiptDataUrl is string && data.receiptDataUrl.size() <= 80000 && (data.receiptDataUrl.size() == 0 || data.receiptDataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,.+'))))
+        && (!('paymentSubmittedAt' in data) || data.paymentSubmittedAt is timestamp)
+        && (!('planExpiresAt' in data) || data.planExpiresAt is timestamp)
+        && (!('maxDevices' in data) || (data.maxDevices is int && data.maxDevices >= 1 && data.maxDevices <= 50))
         && (!('approvedBy' in data) || (data.approvedBy is string && data.approvedBy.size() <= 160))
         && (!('approvedAt' in data) || data.approvedAt is timestamp)
         && data.createdAt is timestamp
@@ -75,7 +96,7 @@ service cloud.firestore {
         && (userId == request.auth.uid || isAdmin());
       allow list: if isAdmin();
 
-      // Users can register their own profile as pending 'user' only (bootstrap admin auto-approved)
+      // Users can register their own profile as pending 'user' on 'free' plan only (bootstrap admin auto-approved)
       allow create: if isVerifiedUser()
         && isValidId(userId)
         && isValidUserProfile(incoming())
@@ -85,15 +106,23 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && (
-          (isBootstrapAdmin() && incoming().role == 'admin' && incoming().status == 'approved')
+          (isBootstrapAdmin()
+            && incoming().role == 'admin'
+            && incoming().status == 'approved'
+            && (!('plan' in incoming()) || incoming().plan == 'pro'))
           || (!isBootstrapAdmin()
               && incoming().role == 'user'
               && incoming().status == 'pending'
+              && (!('plan' in incoming()) || incoming().plan == 'free')
+              && (!('paymentStatus' in incoming()) || incoming().paymentStatus in ['none', 'submitted'])
+              && (!('paymentSubmittedAt' in incoming()) || incoming().paymentSubmittedAt == request.time)
+              && !('planExpiresAt' in incoming())
+              && !('maxDevices' in incoming())
               && !('approvedBy' in incoming())
               && !('approvedAt' in incoming()))
         );
 
-      // Action-based update: Owner edits own non-privileged profile fields OR Admin manages approval/role
+      // Action-based update: Owner edits own profile / submits payment OR Admin manages approval/plan
       allow update: if isVerifiedUser()
         && isValidId(userId)
         && isValidUserProfile(incoming())
@@ -102,15 +131,23 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          // Action 1: Owner updates display info / school / note (cannot touch role or status)
+          // Action 1: Owner updates display info / school / note / plan request / payment submission (cannot self-approve or grant pro)
           (userId == request.auth.uid
             && incoming().role == existing().role
             && incoming().status == existing().status
+            && (!('paymentStatus' in incoming())
+                || incoming().paymentStatus in ['none', 'submitted']
+                || ('paymentStatus' in existing() && incoming().paymentStatus == existing().paymentStatus))
+            && (!('paymentSubmittedAt' in incoming())
+                || !incoming().diff(existing()).affectedKeys().hasAny(['paymentSubmittedAt'])
+                || incoming().paymentSubmittedAt == request.time)
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'displayName', 'photoURL', 'school', 'note', 'updatedAt'
+              'displayName', 'photoURL', 'school', 'note',
+              'requestedPlan', 'paymentStatus', 'paymentRef', 'receiptDataUrl', 'paymentSubmittedAt',
+              'updatedAt'
             ]))
           ||
-          // Action 2: Admin approves, rejects, or changes role (bootstrap admin cannot be locked out)
+          // Action 2: Admin approves, rejects, verifies payment, grants Pro plan / expiration / device bonus
           (isAdmin()
             && !(existing().email == 'siek.mao.hs@moeys.gov.kh'
                 && (incoming().role != 'admin' || incoming().status != 'approved'))
@@ -118,7 +155,9 @@ service cloud.firestore {
                 || !incoming().diff(existing()).affectedKeys().hasAny(['approvedAt'])
                 || incoming().approvedAt == request.time)
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'role', 'status', 'approvedBy', 'approvedAt', 'note', 'updatedAt'
+              'role', 'status', 'plan', 'requestedPlan',
+              'paymentStatus', 'paymentRef', 'planExpiresAt', 'maxDevices',
+              'approvedBy', 'approvedAt', 'note', 'updatedAt'
             ]))
         );
 
@@ -126,6 +165,38 @@ service cloud.firestore {
         && isValidId(userId)
         && userId != request.auth.uid
         && existing().email != 'siek.mao.hs@moeys.gov.kh';
+    }
+
+    // ─── Admin-Managed Billing / KHQR Payment Config ─────────────────────
+    function isValidBillingConfig(data) {
+      return data.keys().hasAll(['priceUsd', 'durationMonths', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly([
+          'priceUsd', 'durationMonths', 'proBonusText',
+          'bankName', 'accountName', 'accountNumber',
+          'qrImageUrl', 'khqrPayload', 'contactTelegram',
+          'updatedBy', 'updatedAt'
+        ])
+        && (data.priceUsd is int || data.priceUsd is float) && data.priceUsd > 0 && data.priceUsd <= 1000
+        && data.durationMonths is int && data.durationMonths >= 1 && data.durationMonths <= 60
+        && (!('proBonusText' in data) || (data.proBonusText is string && data.proBonusText.size() <= 240))
+        && (!('bankName' in data) || (data.bankName is string && data.bankName.size() <= 80))
+        && (!('accountName' in data) || (data.accountName is string && data.accountName.size() <= 100))
+        && (!('accountNumber' in data) || (data.accountNumber is string && data.accountNumber.size() <= 60))
+        && (!('qrImageUrl' in data) || (data.qrImageUrl is string && (data.qrImageUrl.size() == 0 || data.qrImageUrl.matches('^https://.+')) && data.qrImageUrl.size() <= 1000))
+        && (!('khqrPayload' in data) || (data.khqrPayload is string && data.khqrPayload.size() <= 500))
+        && (!('contactTelegram' in data) || (data.contactTelegram is string && data.contactTelegram.size() <= 160))
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 160
+        && data.updatedAt is timestamp;
+    }
+
+    match /appConfig/{configId} {
+      allow get: if isVerifiedUser() && configId == 'billing';
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && configId == 'billing'
+        && isValidBillingConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
     }
 
     // ─── Tracked Student Play Links (Approved Users & Admin) ─────────────
@@ -347,7 +418,7 @@ service cloud.firestore {
       allow get: if isValidId(roomId);
       allow list: if isAdmin() || (isSignedIn() && resource.data.ownerId == request.auth.uid);
 
-      allow create: if isApprovedUser()
+      allow create: if isProOrAdmin()
         && isValidId(roomId)
         && isValidKahootRoom(incoming())
         && incoming().ownerId == request.auth.uid
@@ -491,7 +562,7 @@ service cloud.firestore {
       allow get: if isValidId(formId);
       allow list: if isAdmin() || (isSignedIn() && resource.data.ownerId == request.auth.uid);
 
-      allow create: if isApprovedUser()
+      allow create: if isProOrAdmin()
         && isValidId(formId)
         && isValidForm(incoming())
         && incoming().ownerId == request.auth.uid
