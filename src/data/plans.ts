@@ -128,6 +128,9 @@ export function loadPreLoginPlanDraft(): PreLoginPlanDraft | null {
       /^data:image\/(jpeg|jpg|png|webp);base64,/.test(parsed.receiptDataUrl)
         ? parsed.receiptDataUrl
         : undefined;
+    if (parsed.plan === 'pro' && !safeReceipt) {
+      return null;
+    }
     return {
       plan: parsed.plan,
       paymentRef: typeof parsed.paymentRef === 'string' ? parsed.paymentRef.slice(0, 100) : '',
