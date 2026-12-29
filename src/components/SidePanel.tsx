@@ -257,7 +257,7 @@ export const SidePanel: React.FC<SidePanelProps> = ({
   };
 
   return (
-    <aside className="bg-white border-l border-[#D4DCD0] flex flex-col h-full min-h-[420px]">
+    <aside className="bg-white lg:border-l border-[#D4DCD0] flex flex-col h-full min-h-0">
       {/* Tab Header */}
       <div className="grid grid-cols-2 border-b border-[#DCE2D6]">
         <button
@@ -740,14 +740,14 @@ export const SidePanel: React.FC<SidePanelProps> = ({
               value={newText}
               onChange={(e) => setNewText(e.target.value)}
               placeholder={t.addPlaceholder}
-              className="flex-1 px-3 py-2 text-sm bg-[#F8FAF6] border border-[#CBD3C4] rounded focus:outline-none focus:border-[#245308] focus:bg-white"
+              className="flex-1 min-h-[44px] px-3 py-2 text-sm bg-[#F8FAF6] border border-[#CBD3C4] rounded-lg lg:rounded focus:outline-none focus:border-[#245308] focus:bg-white"
             />
             <button
               type="submit"
               aria-label="Add entry"
-              className="px-3.5 py-2 bg-[#245308] hover:bg-[#1B4006] text-white rounded flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              className="min-w-[44px] min-h-[44px] px-3.5 py-2 bg-[#245308] hover:bg-[#1B4006] text-white rounded-lg lg:rounded flex items-center justify-center transition-colors cursor-pointer shrink-0"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-5 h-5 lg:w-4 lg:h-4" />
             </button>
           </form>
 
@@ -805,17 +805,17 @@ export const SidePanel: React.FC<SidePanelProps> = ({
                     : onResetDefaultTool()
                 }
                 title={t.restore}
-                className="p-1.5 text-[#4C5744] hover:bg-[#E9EFE4] rounded cursor-pointer"
+                className="min-w-[36px] min-h-[36px] lg:min-w-0 lg:min-h-0 flex items-center justify-center p-1.5 text-[#4C5744] hover:bg-[#E9EFE4] rounded cursor-pointer"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <RotateCcw className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
               </button>
               <button
                 type="button"
                 onClick={() => onChangeEntries([])}
                 title={t.clear}
-                className="p-1.5 text-[#B91C1C] hover:bg-red-50 rounded cursor-pointer"
+                className="min-w-[36px] min-h-[36px] lg:min-w-0 lg:min-h-0 flex items-center justify-center p-1.5 text-[#B91C1C] hover:bg-red-50 rounded cursor-pointer"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
               </button>
             </div>
           </div>
@@ -901,17 +901,17 @@ export const SidePanel: React.FC<SidePanelProps> = ({
                         type="button"
                         onClick={() => handleToggleHidden(entry.id)}
                         title={entry.hidden ? 'Show on wheel' : 'Hide from wheel'}
-                        className="p-1 text-[#64705B] hover:text-[#245308] rounded cursor-pointer"
+                        className="min-w-[38px] min-h-[38px] lg:min-w-0 lg:min-h-0 flex items-center justify-center p-1.5 lg:p-1 text-[#64705B] hover:text-[#245308] rounded cursor-pointer"
                       >
-                        {entry.hidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        {entry.hidden ? <EyeOff className="w-4 h-4 lg:w-3.5 lg:h-3.5" /> : <Eye className="w-4 h-4 lg:w-3.5 lg:h-3.5" />}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleDeleteEntry(entry.id)}
                         title="Remove entry"
-                        className="p-1 text-[#64705B] hover:text-[#DC2626] rounded cursor-pointer"
+                        className="min-w-[38px] min-h-[38px] lg:min-w-0 lg:min-h-0 flex items-center justify-center p-1.5 lg:p-1 text-[#64705B] hover:text-[#DC2626] rounded cursor-pointer"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
                       </button>
                     </div>
                   );

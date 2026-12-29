@@ -295,7 +295,7 @@ export const PlanPaymentPanel: React.FC<PlanPaymentPanelProps> = ({
           </div>
         </button>
 
-        {/* Plan 2: PAID DISCOUNTED $5 / 1 YEAR (was $8) */}
+        {/* Plan 2: PAID DISCOUNTED $8 / 1 YEAR (was $15) */}
         <button
           type="button"
           onClick={() => setSelectedPlan('pro')}
@@ -511,8 +511,13 @@ export const PlanPaymentPanel: React.FC<PlanPaymentPanelProps> = ({
                   </div>
                 )}
                 <div className="flex items-center justify-between gap-2 pt-1 border-t border-amber-200">
-                  <span className="text-[#6B5B3E]">{isKm ? 'ចំនួនទឹកប្រាក់៖' : 'Amount:'}</span>
-                  <span className="font-extrabold font-mono-num text-amber-900">
+                  <span className="text-[#6B5B3E]">{isKm ? 'តម្លៃបញ្ចុះហើយ៖' : 'Promo Price:'}</span>
+                  <span className="font-extrabold font-mono-num text-red-700">
+                    {billingConfig.priceUsd < ORIGINAL_PRO_PRICE_USD && (
+                      <span className="text-[#7A7060] line-through mr-1.5">
+                        ${ORIGINAL_PRO_PRICE_USD}
+                      </span>
+                    )}
                     ${billingConfig.priceUsd}.00 / {billingConfig.durationMonths}{' '}
                     {isKm ? 'ខែ (១ ឆ្នាំ)' : 'months'}
                   </span>
@@ -630,8 +635,8 @@ export const PlanPaymentPanel: React.FC<PlanPaymentPanelProps> = ({
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="submit"
-                  disabled={submitting}
-                  className="flex-1 min-w-[210px] py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow cursor-pointer disabled:opacity-60"
+                  disabled={submitting || !receiptPreview || compressingReceipt}
+                  className="flex-1 min-w-[210px] py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow cursor-pointer"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   <span>
@@ -639,9 +644,13 @@ export const PlanPaymentPanel: React.FC<PlanPaymentPanelProps> = ({
                       ? isKm
                         ? 'កំពុងផ្ញើការបញ្ជាក់...'
                         : 'Submitting...'
-                      : isKm
-                        ? 'ខ្ញុំបានស្គែនបង់ប្រាក់រួចហើយ'
-                        : 'I Have Scanned & Paid'}
+                      : !receiptPreview
+                        ? isKm
+                          ? 'សូមថត ឬជ្រើសរូបវិក្កយបត្រជាមុន'
+                          : 'Attach Receipt Photo First'
+                        : isKm
+                          ? 'ខ្ញុំបានស្គែនបង់ប្រាក់រួចហើយ'
+                          : 'I Have Scanned & Paid'}
                   </span>
                 </button>
                 {telegramHref && (

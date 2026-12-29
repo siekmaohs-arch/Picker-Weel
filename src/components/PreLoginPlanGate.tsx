@@ -256,7 +256,7 @@ export const PreLoginPlanGate: React.FC<PreLoginPlanGateProps> = ({
         </span>
       </div>
 
-      {/* Stage 1: Choose FREE or PAID ($5/year discounted from $8) */}
+      {/* Stage 1: Choose FREE or PAID ($8/year discounted from $15) */}
       {stage === 'choose' && (
         <div className="space-y-4">
           <div className="text-center space-y-1">
@@ -267,8 +267,16 @@ export const PreLoginPlanGate: React.FC<PreLoginPlanGateProps> = ({
             </h3>
             <p className="text-xs sm:text-sm text-[#4C5744]">
               {isKm
-                ? 'ជ្រើសរើស Free ឬ បង់ថ្លៃ Pro (បញ្ចុះពី $8 សល់ត្រឹម $5/១ ឆ្នាំ) ដើម្បីបន្តទៅចូលគណនី Google និងរង់ចាំ Admin Approve។'
-                : 'Pick Free or Paid Pro (discounted from $8 to $5/year), then sign in with Google for Admin approval.'}
+                ? `ជ្រើសរើស Free ឬ បង់ថ្លៃ Pro (${
+                    billingConfig.priceUsd < ORIGINAL_PRO_PRICE_USD
+                      ? `បញ្ចុះពី $${ORIGINAL_PRO_PRICE_USD} សល់ត្រឹម $${billingConfig.priceUsd}`
+                      : `$${billingConfig.priceUsd}`
+                  }/១ ឆ្នាំ — ត្រូវថត/ភ្ជាប់រូបវិក្កយបត្រជាចាំបាច់) ដើម្បីបន្តទៅចូលគណនី Google និងរង់ចាំ Admin Approve។`
+                : `Pick Free or Paid Pro (${
+                    billingConfig.priceUsd < ORIGINAL_PRO_PRICE_USD
+                      ? `discounted from $${ORIGINAL_PRO_PRICE_USD} to $${billingConfig.priceUsd}`
+                      : `$${billingConfig.priceUsd}`
+                  }/year — payment receipt photo required), then sign in with Google for Admin approval.`}
             </p>
           </div>
 
@@ -303,7 +311,7 @@ export const PreLoginPlanGate: React.FC<PreLoginPlanGateProps> = ({
               </button>
             </div>
 
-            {/* PAID $5/year (was $8) */}
+            {/* PAID Pro ($8/year discounted from $15) */}
             <div className="rounded-xl border-2 border-amber-500 bg-gradient-to-b from-amber-50/70 to-white p-4 flex flex-col justify-between shadow-md">
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2">
@@ -623,13 +631,18 @@ export const PreLoginPlanGate: React.FC<PreLoginPlanGateProps> = ({
 
               <button
                 type="submit"
-                className="w-full py-3 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow cursor-pointer"
+                disabled={!receiptPreview || compressingReceipt}
+                className="w-full py-3 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 <span>
                   {isKm
-                    ? 'ផ្ញើវិក្កយបត្រ & បន្តទៅរើសគណនី Google'
-                    : 'Submit Receipt & Continue to Sign In'}
+                    ? !receiptPreview
+                      ? 'សូមថត ឬជ្រើសរូបវិក្កយបត្រជាមុនសិន'
+                      : 'ផ្ញើវិក្កយបត្រ & បន្តទៅរើសគណនី Google'
+                    : !receiptPreview
+                      ? 'Attach Receipt Photo First'
+                      : 'Submit Receipt & Continue to Sign In'}
                 </span>
               </button>
             </div>

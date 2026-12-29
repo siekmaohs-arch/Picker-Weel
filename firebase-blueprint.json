@@ -402,17 +402,17 @@
         "plan": {
           "type": "string",
           "enum": ["free", "pro"],
-          "description": "Active subscription tier controlled strictly by Admin (free or pro $5/year, discounted from $8)."
+          "description": "Active subscription tier controlled strictly by Admin (free or pro $8/year, discounted from $15)."
         },
         "requestedPlan": {
           "type": "string",
           "enum": ["free", "pro"],
-          "description": "Plan selected by the user during registration or upgrade request."
+          "description": "Plan selected by the user during registration or upgrade request. Pro strictly requires paymentStatus 'submitted' and a valid receiptDataUrl."
         },
         "paymentStatus": {
           "type": "string",
           "enum": ["none", "submitted", "verified", "rejected"],
-          "description": "Payment verification status for the $5/year Pro plan."
+          "description": "Payment verification status for the $8/year Pro plan (requires receiptDataUrl when 'submitted')."
         },
         "paymentRef": {
           "type": "string",
@@ -422,7 +422,7 @@
         "receiptDataUrl": {
           "type": "string",
           "maxLength": 80000,
-          "description": "Compressed base64 JPEG/PNG/WebP data URL of the payment receipt screenshot captured or uploaded by the user."
+          "description": "Required for Pro submissions: compressed base64 JPEG/PNG/WebP data URL of the payment receipt screenshot captured or uploaded by the user."
         },
         "paymentSubmittedAt": {
           "type": "string",
@@ -463,12 +463,12 @@
     },
     "BillingConfig": {
       "title": "BillingConfig",
-      "description": "Admin-managed pricing and KHQR payment details displayed when users choose the $5/year Pro plan (discounted from $8).",
+      "description": "Admin-managed pricing and KHQR payment details displayed when users choose the $8/year Pro plan (discounted from $15).",
       "type": "object",
       "properties": {
         "priceUsd": {
           "type": "number",
-          "description": "Annual Pro subscription price in USD (default 5, discounted from 8)."
+          "description": "Annual Pro subscription price in USD (default 8, discounted from 15)."
         },
         "durationMonths": {
           "type": "integer",

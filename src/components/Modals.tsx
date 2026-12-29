@@ -72,12 +72,12 @@ export const WinnerModal: React.FC<WinnerModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Spin Result"
     >
-      <div className="bg-white w-full max-w-md border border-[#D4DCD0] shadow-2xl overflow-hidden animate-[fadeIn_160ms_ease-out]">
+      <div className="bg-white w-full max-w-md rounded-t-2xl sm:rounded-none border border-[#D4DCD0] shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col pb-safe sm:pb-0 animate-[fadeIn_160ms_ease-out]">
         <div className="bg-[#245308] text-white px-5 py-3.5 flex items-center justify-between">
           <h2 className="font-display font-bold text-lg">
             {isFlagQuiz
@@ -245,12 +245,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Wheel Settings"
     >
-      <div className="bg-white w-full max-w-lg border border-[#D4DCD0] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+      <div className="bg-white w-full max-w-lg rounded-t-2xl sm:rounded-none border border-[#D4DCD0] shadow-2xl overflow-hidden max-h-[92dvh] sm:max-h-[90vh] flex flex-col pb-safe sm:pb-0">
         <div className="bg-[#3F423E] text-white px-5 py-3.5 flex items-center justify-between">
           <h2 className="font-display font-bold text-lg">
             {settings.language === 'km' ? 'ការកំណត់កង់បង្វិល' : 'Wheel Settings'}
@@ -499,20 +499,20 @@ export const FileModal: React.FC<FileModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="File Manager"
     >
-      <div className="bg-white w-full max-w-lg border border-[#D4DCD0] shadow-2xl overflow-hidden">
-        <div className="bg-[#245308] text-white px-5 py-3.5 flex items-center justify-between">
+      <div className="bg-white w-full max-w-lg rounded-t-2xl sm:rounded-none border border-[#D4DCD0] shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col pb-safe sm:pb-0">
+        <div className="bg-[#245308] text-white px-5 py-3.5 flex items-center justify-between shrink-0">
           <h2 className="font-display font-bold text-lg">File & Saved Wheels</h2>
-          <button type="button" onClick={onClose} className="p-1 text-white/80 hover:text-white cursor-pointer">
+          <button type="button" onClick={onClose} className="min-w-[40px] min-h-[40px] flex items-center justify-center text-white/80 hover:text-white cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-5 space-y-5">
+        <div className="p-5 space-y-5 overflow-y-auto pw-scroll">
           {/* Save / Export / Import Actions */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <button
@@ -662,15 +662,15 @@ export const NewWheelModal: React.FC<NewWheelModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Create New Wheel"
     >
-      <div className="bg-white w-full max-w-md border border-[#D4DCD0] shadow-2xl overflow-hidden">
-        <div className="bg-[#245308] text-white px-5 py-3.5 flex items-center justify-between">
+      <div className="bg-white w-full max-w-md rounded-t-2xl sm:rounded-none border border-[#D4DCD0] shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col pb-safe sm:pb-0">
+        <div className="bg-[#245308] text-white px-5 py-3.5 flex items-center justify-between shrink-0">
           <h2 className="font-display font-bold text-lg">Create New Wheel</h2>
-          <button type="button" onClick={onClose} className="p-1 text-white/80 hover:text-white cursor-pointer">
+          <button type="button" onClick={onClose} className="min-w-[40px] min-h-[40px] flex items-center justify-center text-white/80 hover:text-white cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -763,15 +763,15 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Share Wheel"
     >
-      <div className="bg-white w-full max-w-md border border-[#D4DCD0] shadow-2xl overflow-hidden">
-        <div className="bg-[#C6EBAA] text-[#17280B] px-5 py-3.5 flex items-center justify-between border-b border-[#B3DC94]">
+      <div className="bg-white w-full max-w-md rounded-t-2xl sm:rounded-none border border-[#D4DCD0] shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col pb-safe sm:pb-0">
+        <div className="bg-[#C6EBAA] text-[#17280B] px-5 py-3.5 flex items-center justify-between border-b border-[#B3DC94] shrink-0">
           <h2 className="font-display font-bold text-lg">Share This Wheel</h2>
-          <button type="button" onClick={onClose} className="p-1 text-[#17280B]/70 hover:text-[#17280B] cursor-pointer">
+          <button type="button" onClick={onClose} className="min-w-[40px] min-h-[40px] flex items-center justify-center text-[#17280B]/70 hover:text-[#17280B] cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -835,17 +835,17 @@ export const AllToolsModal: React.FC<AllToolsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="All Picker Wheel Tools"
     >
-      <div className="bg-white w-full max-w-3xl border border-[#D4DCD0] shadow-2xl overflow-hidden max-h-[88vh] flex flex-col">
-        <div className="bg-[#245308] text-white px-5 py-3.5 flex items-center justify-between">
+      <div className="bg-white w-full max-w-3xl rounded-t-2xl sm:rounded-none border border-[#D4DCD0] shadow-2xl overflow-hidden max-h-[90dvh] sm:max-h-[88vh] flex flex-col pb-safe sm:pb-0">
+        <div className="bg-[#245308] text-white px-5 py-3.5 flex items-center justify-between shrink-0">
           <h2 className="font-display font-bold text-lg">
             {language === 'km' ? 'ឧបករណ៍កង់បង្វិលទាំងអស់' : 'All Picker Wheel Tools'}
           </h2>
-          <button type="button" onClick={onClose} className="p-1 text-white/80 hover:text-white cursor-pointer">
+          <button type="button" onClick={onClose} className="min-w-[40px] min-h-[40px] flex items-center justify-center text-white/80 hover:text-white cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>

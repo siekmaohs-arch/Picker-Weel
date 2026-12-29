@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, BellRing, BookOpen, Check, ChevronDown, ChevronUp, ClipboardList, Crown, Eye, EyeOff, Fish, Gamepad2, Grid3x3, HelpCircle, Layers, Pencil, Sparkles, Timer, Users, Waves, Wifi, WifiOff } from 'lucide-react';
+import { BarChart3, BellRing, BookOpen, Check, ChevronDown, ChevronUp, ClipboardList, Crown, Eye, EyeOff, Fish, Gamepad2, Grid3x3, HelpCircle, Layers, List, Pencil, Share2, Sparkles, Timer, UserCheck, Users, Waves, Wifi, WifiOff, X } from 'lucide-react';
 import {
   CLASS_11D_NAMES,
   DEFAULT_SETTINGS,
@@ -207,7 +207,16 @@ export default function App() {
   const [activeModal, setActiveModal] = useState<
     'none' | 'new' | 'file' | 'settings' | 'share' | 'allTools'
   >('none');
-  const [isPanelOpen, setIsPanelOpen] = useState(!initialPollCode && !initialFormCode && !initialWaygroundCode && !initialBaamboozleCode);
+  const [isPanelOpen, setIsPanelOpen] = useState(() => {
+    const isJoin =
+      Boolean(initialPollCode) ||
+      Boolean(initialFormCode) ||
+      Boolean(initialWaygroundCode) ||
+      Boolean(initialBaamboozleCode);
+    if (isJoin) return false;
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) return false;
+    return true;
+  });
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [flagQuizScore, setFlagQuizScore] = useState({ correct: 0, total: 0 });
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -219,7 +228,8 @@ export default function App() {
   const [showGuideStrip, setShowGuideStrip] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('pw_show_guide_strip_v1');
-      return saved === null ? true : saved === '1';
+      if (saved !== null) return saved === '1';
+      return typeof window !== 'undefined' ? window.innerWidth >= 640 : true;
     } catch {
       return true;
     }
@@ -1206,7 +1216,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#E2E6DE] text-[#181C16]">
+    <div className="min-h-[100dvh] flex flex-col bg-[#E2E6DE] text-[#181C16]">
       <TopBar
         activeTool={activeTool}
         language={settings.language}
@@ -1328,7 +1338,7 @@ export default function App() {
 
       {/* Sub-header olive band matching screenshot */}
       <section className="bg-[#B9C4B0] border-b border-[#A6B29C]">
-        <div className="flex flex-wrap items-start justify-between gap-4 pr-4">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-start justify-between gap-1 sm:gap-4 sm:pr-4">
           <div>
             {/* Top-left dark forest brand indicator tag */}
             <div className="flex flex-wrap items-center gap-2">
@@ -1413,7 +1423,7 @@ export default function App() {
           </div>
 
           {/* Right side clean metadata, Mode quick toggles & panel toggle */}
-          <div className="self-center flex flex-wrap items-center gap-2 sm:gap-2.5 py-2 pl-4 sm:pl-0">
+          <div className="sm:self-center flex flex-nowrap sm:flex-wrap items-center gap-1.5 sm:gap-2.5 overflow-x-auto pw-no-scrollbar w-full sm:w-auto px-3 sm:px-0 pb-2.5 pt-1 sm:py-2 sm:pl-0">
             <div className="hidden md:flex items-center gap-2 text-xs font-medium text-[#343E2D] font-mono-num">
               <span>{activeEntryCount} active</span>
               {hiddenEntryCount > 0 && (
@@ -1429,7 +1439,7 @@ export default function App() {
               onClick={() =>
                 handleSelectTool(activeTool === 'team' ? 'picker' : 'team')
               }
-              className={`px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap border ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[40px] sm:min-h-0 border ${
                 activeTool === 'team'
                   ? 'bg-[#245308] text-white border-[#245308]'
                   : 'bg-[#F7B917] hover:bg-[#eab015] text-[#181C16] border-[#D99F0E]'
@@ -1452,7 +1462,7 @@ export default function App() {
               onClick={() =>
                 handleSelectTool(activeTool === 'fishing' ? 'picker' : 'fishing')
               }
-              className={`px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap border ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[40px] sm:min-h-0 border ${
                 activeTool === 'fishing'
                   ? 'bg-[#0E4D64] text-white border-[#0E4D64]'
                   : 'bg-[#DCEEF4] hover:bg-[#CBE5EE] text-[#0E4D64] border-[#8FB9C8]'
@@ -1475,7 +1485,7 @@ export default function App() {
               onClick={() =>
                 handleSelectTool(activeTool === 'reading' ? 'picker' : 'reading')
               }
-              className={`px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap border ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[40px] sm:min-h-0 border ${
                 activeTool === 'reading'
                   ? 'bg-[#6D28D9] text-white border-[#6D28D9]'
                   : 'bg-[#F3EEFE] hover:bg-[#E7DDFD] text-[#5B21B6] border-[#C4B5FD]'
@@ -1498,7 +1508,7 @@ export default function App() {
               onClick={() =>
                 handleSelectTool(activeTool === 'timer' ? 'picker' : 'timer')
               }
-              className={`px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap border ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[40px] sm:min-h-0 border ${
                 activeTool === 'timer'
                   ? 'bg-[#B45309] text-white border-[#B45309]'
                   : 'bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#92400E] border-[#F59E0B]'
@@ -1521,7 +1531,7 @@ export default function App() {
               onClick={() =>
                 handleSelectTool(activeTool === 'menti' ? 'picker' : 'menti')
               }
-              className={`px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap border ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[40px] sm:min-h-0 border ${
                 activeTool === 'menti'
                   ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
                   : 'bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] border-[#93C5FD]'
@@ -1544,7 +1554,7 @@ export default function App() {
               onClick={() =>
                 handleSelectTool(activeTool === 'kahoot' ? 'picker' : 'kahoot')
               }
-              className={`px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap border ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[40px] sm:min-h-0 border ${
                 activeTool === 'kahoot'
                   ? 'bg-[#46178F] text-white border-[#46178F]'
                   : 'bg-[#F5F0FF] hover:bg-[#EAE0FF] text-[#46178F] border-[#C9B3EC]'
@@ -1568,7 +1578,7 @@ export default function App() {
               onClick={() =>
                 handleSelectTool(activeTool === 'forms' ? 'picker' : 'forms')
               }
-              className={`px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap border ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[40px] sm:min-h-0 border ${
                 activeTool === 'forms'
                   ? 'bg-[#1F6E0A] text-white border-[#1F6E0A]'
                   : 'bg-[#EBF2E8] hover:bg-[#DCE8D8] text-[#1F6E0A] border-[#A7C79E]'
@@ -1594,7 +1604,7 @@ export default function App() {
               onClick={() =>
                 handleSelectTool(activeTool === 'cards' ? 'picker' : 'cards')
               }
-              className={`px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap border ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[40px] sm:min-h-0 border ${
                 activeTool === 'cards'
                   ? 'bg-[#2563EB] text-white border-[#2563EB]'
                   : 'bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] border-[#93C5FD]'
@@ -1617,7 +1627,7 @@ export default function App() {
               onClick={() =>
                 handleSelectTool(activeTool === 'wayground' ? 'picker' : 'wayground')
               }
-              className={`px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap border ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[40px] sm:min-h-0 border ${
                 activeTool === 'wayground'
                   ? 'bg-[#361329] text-[#F4F1DF] border-[#361329]'
                   : 'bg-[#FFF0F8] hover:bg-[#FFE0F1] text-[#C80F78] border-[#F5C6E0]'
@@ -1641,7 +1651,7 @@ export default function App() {
               onClick={() =>
                 handleSelectTool(activeTool === 'baamboozle' ? 'picker' : 'baamboozle')
               }
-              className={`px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap border ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[40px] sm:min-h-0 border ${
                 activeTool === 'baamboozle'
                   ? 'bg-[#7B4EFF] text-[#FFC800] border-[#7B4EFF]'
                   : 'bg-[#FFF8D6] hover:bg-[#FFEEA8] text-[#5B21B6] border-[#F0C946]'
@@ -1665,7 +1675,7 @@ export default function App() {
               onClick={() =>
                 handleSelectTool(activeTool === 'swim' ? 'picker' : 'swim')
               }
-              className={`px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap border ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[40px] sm:min-h-0 border ${
                 activeTool === 'swim'
                   ? 'bg-[#0284C7] text-white border-[#0284C7]'
                   : 'bg-[#E0F2FE] hover:bg-[#BAE6FD] text-[#0369A1] border-[#7DD3FC]'
@@ -1689,7 +1699,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setIsPanelOpen((v) => !v)}
-              className="px-3 py-1.5 text-xs font-semibold bg-white/85 hover:bg-white text-[#1E231B] border border-[#96A38C] rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+              className="px-3 py-1.5 text-xs font-semibold bg-white/85 hover:bg-white text-[#1E231B] border border-[#96A38C] rounded flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[40px] sm:min-h-0"
             >
               {isPanelOpen ? (
                 <>
@@ -1793,7 +1803,7 @@ export default function App() {
       </section>
 
       {/* Main Split Stage */}
-      <main className="relative flex-1 flex flex-col lg:flex-row min-h-0">
+      <main className="relative flex-1 flex flex-col lg:flex-row min-h-0 pb-[calc(64px+env(safe-area-inset-bottom))] lg:pb-0">
         {/* Confetti overlay canvas */}
         <canvas
           ref={confettiCanvasRef}
@@ -1810,7 +1820,7 @@ export default function App() {
                 : activeTool === 'reading' || activeTool === 'timer' || activeTool === 'menti' || activeTool === 'kahoot' || activeTool === 'forms' || activeTool === 'cards' || activeTool === 'swim'
                   ? 'items-start justify-center p-3 sm:p-5 overflow-y-auto'
                   : 'items-center justify-center p-2 sm:p-4'
-          } min-h-[400px]`}
+          } min-h-[320px] sm:min-h-[400px]`}
         >
           {activeTool === 'fishing' ? (
             <FishingPond
@@ -1984,42 +1994,148 @@ export default function App() {
           )}
         </div>
 
-        {/* Collapsible Right Inputs & Results Panel */}
+        {/* Collapsible Right Inputs & Results Panel (Slide-up Bottom Sheet on Mobile/Tablet, Docked Sidebar on Desktop) */}
         {isPanelOpen && (
-          <div className="w-full lg:w-[360px] xl:w-[390px] shrink-0 lg:h-[calc(100vh-124px)] lg:sticky lg:top-0">
-            <SidePanel
-              activeTool={activeTool}
-              entries={entries}
-              results={results}
-              language={settings.language}
-              colors={activeColors}
-              flagQuizScore={flagQuizScore}
-              onChangeEntries={setEntries}
-              onClearResults={() => setResults([])}
-              onResetDefaultTool={() => {
-                const preset = getDefaultWheelForTool(
-                  activeTool === 'team' ? 'picker' : activeTool
-                );
-                setTitle('');
-                setEntries(preset.entries);
-                if (activeTool === 'team') handleResetTeams();
-                if (activeTool === 'fishing') {
-                  clearAutoFishTimer();
-                  setAutoFishActive(false);
-                  autoFishActiveRef.current = false;
-                  setFishingCatchCount(0);
-                  fishingCatchCountRef.current = 0;
-                  setFishingSpotlight(null);
-                }
-              }}
+          <>
+            <div
+              className="fixed inset-0 z-40 bg-black/45 lg:hidden"
+              onClick={() => setIsPanelOpen(false)}
+              aria-hidden="true"
             />
-          </div>
+            <div className="fixed inset-x-0 bottom-0 z-50 h-[82dvh] rounded-t-3xl overflow-hidden bg-white shadow-2xl border-t border-[#C6D1BD] flex flex-col lg:static lg:z-auto lg:rounded-none lg:shadow-none lg:border-t-0 lg:w-[360px] xl:w-[390px] lg:shrink-0 lg:h-[calc(100vh-124px)] lg:sticky lg:top-0 pb-safe lg:pb-0">
+              <div className="lg:hidden px-4 pt-2 pb-1.5 bg-white border-b border-[#E5EAE0] flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-2">
+                  <span className="w-8 h-1 rounded-full bg-[#CBD3C4]" aria-hidden="true" />
+                  <span className="font-display font-bold text-sm text-[#181C16]">
+                    {settings.language === 'km' ? 'បញ្ជីឈ្មោះ & លទ្ធផល' : 'Inputs & Results'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsPanelOpen(false)}
+                  className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-full hover:bg-[#F3F6F0] text-[#343E2D] cursor-pointer"
+                  aria-label="Close panel"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="flex-1 min-h-0 overflow-hidden">
+                <SidePanel
+                  activeTool={activeTool}
+                  entries={entries}
+                  results={results}
+                  language={settings.language}
+                  colors={activeColors}
+                  flagQuizScore={flagQuizScore}
+                  onChangeEntries={setEntries}
+                  onClearResults={() => setResults([])}
+                  onResetDefaultTool={() => {
+                    const preset = getDefaultWheelForTool(
+                      activeTool === 'team' ? 'picker' : activeTool
+                    );
+                    setTitle('');
+                    setEntries(preset.entries);
+                    if (activeTool === 'team') handleResetTeams();
+                    if (activeTool === 'fishing') {
+                      clearAutoFishTimer();
+                      setAutoFishActive(false);
+                      autoFishActiveRef.current = false;
+                      setFishingCatchCount(0);
+                      fishingCatchCountRef.current = 0;
+                      setFishingSpotlight(null);
+                    }
+                  }}
+                />
+              </div>
+            </div>
+          </>
         )}
       </main>
 
+      {/* Mobile & Tablet Fixed Thumb-Zone Bottom Navigation Bar */}
+      <nav
+        className="fixed bottom-0 left-0 right-0 z-30 lg:hidden bg-white/95 backdrop-blur-md border-t border-[#D4DCD0] pb-safe shadow-[0_-2px_10px_rgba(24,28,22,0.06)]"
+        aria-label="Mobile navigation"
+      >
+        <div className="grid grid-cols-4 h-14">
+          <button
+            type="button"
+            onClick={() => setActiveModal('allTools')}
+            className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold cursor-pointer transition-colors ${
+              activeModal === 'allTools'
+                ? 'text-[#245308] bg-[#EEF5E7]'
+                : 'text-[#4C5744] active:bg-[#F3F6F0]'
+            }`}
+          >
+            <Grid3x3 className="w-5 h-5" />
+            <span className="truncate max-w-full px-1">
+              {settings.language === 'km' ? 'ឧបករណ៍' : 'Tools'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsPanelOpen((v) => !v)}
+            className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold cursor-pointer transition-colors ${
+              isPanelOpen
+                ? 'text-[#245308] bg-[#EEF5E7]'
+                : 'text-[#4C5744] active:bg-[#F3F6F0]'
+            }`}
+          >
+            <List className="w-5 h-5" />
+            <span className="truncate max-w-full px-1">
+              {settings.language === 'km'
+                ? `បញ្ជី (${activeEntryCount})`
+                : `List (${activeEntryCount})`}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveModal('share')}
+            className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold cursor-pointer transition-colors ${
+              activeModal === 'share'
+                ? 'text-[#245308] bg-[#EEF5E7]'
+                : 'text-[#4C5744] active:bg-[#F3F6F0]'
+            }`}
+          >
+            <Share2 className="w-5 h-5" />
+            <span className="truncate max-w-full px-1">
+              {settings.language === 'km' ? 'ចែករំលែក' : 'Share'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAccessModalOpen(true)}
+            className={`relative min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold cursor-pointer transition-colors ${
+              accessModalOpen
+                ? 'text-[#245308] bg-[#EEF5E7]'
+                : 'text-[#4C5744] active:bg-[#F3F6F0]'
+            }`}
+          >
+            <UserCheck className="w-5 h-5" />
+            <span className="truncate max-w-full px-1">
+              {settings.language === 'km'
+                ? userAccess.isAdmin
+                  ? 'Admin'
+                  : 'គណនី'
+                : userAccess.isAdmin
+                  ? 'Admin'
+                  : 'Account'}
+            </span>
+            {userAccess.isAdmin && userAccess.pendingCount > 0 && (
+              <span className="absolute top-1.5 right-[22%] min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[9px] font-extrabold leading-4 text-center">
+                {userAccess.pendingCount}
+              </span>
+            )}
+          </button>
+        </div>
+      </nav>
+
       {/* Subtle feedback toast */}
       {toastMessage && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-[#1E201D] text-white text-sm font-semibold px-4 py-2.5 rounded shadow-lg">
+        <div className="fixed bottom-20 lg:bottom-5 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-24px)] bg-[#1E201D] text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-lg lg:rounded shadow-lg text-center">
           {toastMessage}
         </div>
       )}

@@ -96,7 +96,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   };
 
   return (
-    <header className="relative z-30 bg-white border-b border-[#DCE2D6] h-14 px-3 sm:px-5 flex items-center justify-between gap-4">
+    <header className="sticky top-0 sm:relative z-30 bg-white/95 backdrop-blur-md border-b border-[#DCE2D6] pt-[env(safe-area-inset-top)]">
+      <div className="h-[52px] sm:h-14 px-2.5 sm:px-5 flex items-center justify-between gap-2 sm:gap-4">
       {/* Brand mark */}
       <button
         type="button"
@@ -104,14 +105,19 @@ export const TopBar: React.FC<TopBarProps> = ({
           onSelectTool('picker');
           setToolsOpen(false);
         }}
-        className="flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#245308] rounded"
+        className="flex items-center gap-2 sm:gap-2.5 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#245308] rounded min-w-0"
       >
-        <PickerWheelLogo size={38} />
-        <div className="flex flex-col leading-tight text-left">
-          <span className="font-display font-bold text-lg sm:text-xl tracking-tight text-[#181C16]">
+        <span className="shrink-0 sm:hidden">
+          <PickerWheelLogo size={32} />
+        </span>
+        <span className="shrink-0 hidden sm:inline-flex">
+          <PickerWheelLogo size={38} />
+        </span>
+        <div className="flex flex-col leading-tight text-left min-w-0">
+          <span className="font-display font-bold text-[15px] sm:text-xl tracking-tight text-[#181C16] truncate">
             SmartClass KH
           </span>
-          <span className="text-[11px] font-semibold text-[#245308] -mt-0.5">
+          <span className="hidden min-[380px]:block text-[10px] sm:text-[11px] font-semibold text-[#245308] -mt-0.5 truncate">
             ថ្នាក់រៀនឆ្លាត
           </span>
         </div>
@@ -119,7 +125,9 @@ export const TopBar: React.FC<TopBarProps> = ({
 
       {/* Action buttons matching the exact screenshot bar */}
       <nav className="flex items-center h-full shrink-0" aria-label="Primary actions">
-        <PWAInstallButton language={language} />
+        <div className="hidden sm:flex h-full items-center">
+          <PWAInstallButton language={language} />
+        </div>
 
         <button
           type="button"
@@ -133,7 +141,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               ? 'ការណែនាំរបៀបប្រើប្រាស់កម្មវិធីទាំងអស់'
               : 'User Guide for all tools'
           }
-          className="h-full px-2.5 sm:px-3.5 flex items-center gap-1.5 text-sm font-semibold text-[#245308] hover:bg-[#EEF5E7] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="hidden sm:flex h-full px-2.5 sm:px-3.5 items-center gap-1.5 text-sm font-semibold text-[#245308] hover:bg-[#EEF5E7] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <HelpCircle className="w-4 h-4" />
           <span className="hidden lg:inline">
@@ -153,7 +161,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               ? 'គ្រប់គ្រង Admin / User និងសិទ្ធិដាក់លីងឱ្យសិស្ស'
               : 'Admin / User account and student link approval'
           }
-          className={`relative h-full px-2.5 sm:px-3.5 flex items-center gap-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+          className={`relative h-full min-w-[44px] sm:min-w-0 px-2.5 sm:px-3.5 flex items-center justify-center gap-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
             accessState === 'admin'
               ? 'bg-[#245308] text-white hover:bg-[#1B3F06]'
               : accessState === 'pending'
@@ -209,7 +217,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 ? 'ទាញយកឯកសារ HTML ប្រើ Offline លើទូរសព្ទ iPad Tablet ឬ Laptop (Admin)'
                 : 'Download standalone HTML for Smartphone, iPad, Tablet, or Laptop (Admin)'
             }
-            className="h-full px-2.5 sm:px-3.5 flex items-center gap-1.5 text-sm font-semibold text-[#245308] hover:bg-[#EEF5E7] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="hidden sm:flex h-full px-2.5 sm:px-3.5 items-center gap-1.5 text-sm font-semibold text-[#245308] hover:bg-[#EEF5E7] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <FileCode2 className="w-4 h-4" />
             <span className="hidden lg:inline">
@@ -224,7 +232,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             setToolsOpen(false);
             onOpenModal('new');
           }}
-          className="h-full px-2.5 sm:px-4 flex items-center gap-1.5 text-sm font-medium text-[#1E231B] hover:bg-[#F3F6F0] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="hidden sm:flex h-full px-2.5 sm:px-4 items-center gap-1.5 text-sm font-medium text-[#1E231B] hover:bg-[#F3F6F0] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <PieChart className="w-4 h-4 text-[#2B3326]" />
           <span className="hidden md:inline">{labels.newWheel}</span>
@@ -236,7 +244,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             setToolsOpen(false);
             onOpenModal('file');
           }}
-          className={`h-full px-2.5 sm:px-4 flex items-center gap-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+          className={`hidden sm:flex h-full px-2.5 sm:px-4 items-center gap-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
             activeModal === 'file'
               ? 'bg-[#3C3F3B] text-white'
               : 'text-[#1E231B] hover:bg-[#F3F6F0]'
@@ -252,7 +260,8 @@ export const TopBar: React.FC<TopBarProps> = ({
             setToolsOpen(false);
             onOpenModal('settings');
           }}
-          className={`h-full px-2.5 sm:px-4 flex items-center gap-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+          aria-label={labels.settings}
+          className={`h-full min-w-[44px] sm:min-w-0 px-2.5 sm:px-4 flex items-center justify-center gap-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
             activeModal === 'settings'
               ? 'bg-[#2C2F2B] text-white'
               : 'bg-[#3F423E] text-white hover:bg-[#2C2F2B]'
@@ -268,7 +277,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             setToolsOpen(false);
             onOpenModal('share');
           }}
-          className="h-full px-2.5 sm:px-4 flex items-center gap-1.5 text-sm font-medium bg-[#C6EBAA] hover:bg-[#B7E397] text-[#17280B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="hidden sm:flex h-full px-2.5 sm:px-4 items-center gap-1.5 text-sm font-medium bg-[#C6EBAA] hover:bg-[#B7E397] text-[#17280B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Share2 className="w-4 h-4" />
           <span className="hidden sm:inline">{labels.share}</span>
@@ -281,8 +290,9 @@ export const TopBar: React.FC<TopBarProps> = ({
               setMenuOpen(false);
               setToolsOpen((v) => !v);
             }}
+            aria-label={labels.tools}
             aria-expanded={toolsOpen}
-            className={`h-full px-2.5 sm:px-4 flex items-center gap-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`h-full min-w-[44px] sm:min-w-0 px-2.5 sm:px-4 flex items-center justify-center gap-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               toolsOpen ? 'bg-[#F0F4EC] text-[#245308]' : 'text-[#1E231B] hover:bg-[#F3F6F0]'
             }`}
           >
@@ -291,18 +301,25 @@ export const TopBar: React.FC<TopBarProps> = ({
           </button>
 
           {toolsOpen && (
-            <ToolsMenu
-              activeTool={activeTool}
-              language={language}
-              onSelectTool={(id) => {
-                onSelectTool(id);
-                setToolsOpen(false);
-              }}
-              onOpenAllTools={() => {
-                setToolsOpen(false);
-                onOpenModal('allTools');
-              }}
-            />
+            <>
+              <div
+                className="fixed inset-0 z-40 bg-black/40 md:hidden"
+                onClick={() => setToolsOpen(false)}
+                aria-hidden="true"
+              />
+              <ToolsMenu
+                activeTool={activeTool}
+                language={language}
+                onSelectTool={(id) => {
+                  onSelectTool(id);
+                  setToolsOpen(false);
+                }}
+                onOpenAllTools={() => {
+                  setToolsOpen(false);
+                  onOpenModal('allTools');
+                }}
+              />
+            </>
           )}
         </div>
 
@@ -316,20 +333,67 @@ export const TopBar: React.FC<TopBarProps> = ({
             }}
             aria-label="Quick options menu"
             aria-expanded={menuOpen}
-            className="h-full px-3 flex items-center justify-center text-[#1E231B] hover:bg-[#F3F6F0] transition-colors cursor-pointer"
+            className="h-full min-w-[44px] px-2.5 sm:px-3 flex items-center justify-center text-[#1E231B] hover:bg-[#F3F6F0] transition-colors cursor-pointer"
           >
             <Menu className="w-5 h-5" />
           </button>
 
           {menuOpen && (
-            <div className="absolute right-0 top-full mt-1 w-60 bg-white border border-[#D4DCD0] shadow-lg py-1.5 z-50">
+            <div className="absolute right-0 top-full mt-1 w-64 max-w-[calc(100vw-16px)] bg-white border border-[#D4DCD0] rounded-xl sm:rounded-none shadow-2xl py-1.5 z-50 max-h-[80dvh] overflow-y-auto pw-scroll">
+              {/* Mobile-only quick actions moved out of narrow top bar */}
+              <div className="sm:hidden border-b border-[#E5EAE0] pb-1.5 mb-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenModal('new');
+                    setMenuOpen(false);
+                  }}
+                  className="w-full min-h-[44px] px-4 py-2.5 text-left text-sm font-medium text-[#1E231B] hover:bg-[#F3F6F0] flex items-center gap-2.5 cursor-pointer"
+                >
+                  <PieChart className="w-4 h-4 text-[#245308]" />
+                  <span>{labels.newWheel}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenModal('file');
+                    setMenuOpen(false);
+                  }}
+                  className="w-full min-h-[44px] px-4 py-2.5 text-left text-sm font-medium text-[#1E231B] hover:bg-[#F3F6F0] flex items-center gap-2.5 cursor-pointer"
+                >
+                  <Folder className="w-4 h-4 text-[#245308]" />
+                  <span>{labels.file}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenModal('share');
+                    setMenuOpen(false);
+                  }}
+                  className="w-full min-h-[44px] px-4 py-2.5 text-left text-sm font-medium text-[#1E231B] hover:bg-[#F3F6F0] flex items-center gap-2.5 cursor-pointer"
+                >
+                  <Share2 className="w-4 h-4 text-[#245308]" />
+                  <span>{labels.share}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenGuide();
+                    setMenuOpen(false);
+                  }}
+                  className="w-full min-h-[44px] px-4 py-2.5 text-left text-sm font-medium text-[#245308] hover:bg-[#EEF5E7] flex items-center gap-2.5 cursor-pointer"
+                >
+                  <HelpCircle className="w-4 h-4" />
+                  <span>{language === 'km' ? 'របៀបប្រើ (Guide)' : 'User Guide'}</span>
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => {
                   onToggleLanguage();
                   setMenuOpen(false);
                 }}
-                className="w-full px-4 py-2.5 text-left text-sm text-[#1E231B] hover:bg-[#F3F6F0] flex items-center justify-between cursor-pointer"
+                className="w-full min-h-[44px] px-4 py-2.5 text-left text-sm text-[#1E231B] hover:bg-[#F3F6F0] flex items-center justify-between cursor-pointer"
               >
                 <span className="flex items-center gap-2.5">
                   <Globe className="w-4 h-4 text-[#245308]" />
@@ -346,7 +410,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   onToggleMute();
                   setMenuOpen(false);
                 }}
-                className="w-full px-4 py-2.5 text-left text-sm text-[#1E231B] hover:bg-[#F3F6F0] flex items-center justify-between cursor-pointer"
+                className="w-full min-h-[44px] px-4 py-2.5 text-left text-sm text-[#1E231B] hover:bg-[#F3F6F0] flex items-center justify-between cursor-pointer"
               >
                 <span className="flex items-center gap-2.5">
                   {isMuted ? (
@@ -367,7 +431,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   onTogglePanel();
                   setMenuOpen(false);
                 }}
-                className="w-full px-4 py-2.5 text-left text-sm text-[#1E231B] hover:bg-[#F3F6F0] flex items-center gap-2.5 cursor-pointer"
+                className="w-full min-h-[44px] px-4 py-2.5 text-left text-sm text-[#1E231B] hover:bg-[#F3F6F0] flex items-center gap-2.5 cursor-pointer"
               >
                 {isPanelOpen ? (
                   <PanelRightClose className="w-4 h-4 text-[#245308]" />
@@ -391,7 +455,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   onOpenWelcome();
                   setMenuOpen(false);
                 }}
-                className="w-full px-4 py-2.5 text-left text-sm text-[#1E231B] hover:bg-[#F3F6F0] flex items-center gap-2.5 cursor-pointer"
+                className="w-full min-h-[44px] px-4 py-2.5 text-left text-sm text-[#1E231B] hover:bg-[#F3F6F0] flex items-center gap-2.5 cursor-pointer"
               >
                 <Smartphone className="w-4 h-4 text-[#245308]" />
                 <span>
@@ -408,7 +472,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     onDownloadOfflineHtml();
                     setMenuOpen(false);
                   }}
-                  className="w-full px-4 py-2.5 text-left text-sm text-[#1E231B] hover:bg-[#F3F6F0] flex items-center gap-2.5 cursor-pointer"
+                  className="w-full min-h-[44px] px-4 py-2.5 text-left text-sm text-[#1E231B] hover:bg-[#F3F6F0] flex items-center gap-2.5 cursor-pointer"
                 >
                   <FileCode2 className="w-4 h-4 text-[#245308]" />
                   <span>
@@ -425,7 +489,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   onToggleFullscreen();
                   setMenuOpen(false);
                 }}
-                className="w-full px-4 py-2.5 text-left text-sm text-[#1E231B] hover:bg-[#F3F6F0] flex items-center gap-2.5 cursor-pointer"
+                className="w-full min-h-[44px] px-4 py-2.5 text-left text-sm text-[#1E231B] hover:bg-[#F3F6F0] flex items-center gap-2.5 cursor-pointer"
               >
                 {isFullscreen ? (
                   <Minimize2 className="w-4 h-4 text-[#245308]" />
@@ -446,6 +510,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           )}
         </div>
       </nav>
+      </div>
     </header>
   );
 };

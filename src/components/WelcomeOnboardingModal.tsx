@@ -26,7 +26,7 @@ import {
   buildApprovalRequestMessage,
   copyTextSafely,
 } from '../utils/adminNotify';
-import { BillingConfig, SubscriptionPlan } from '../data/plans';
+import { BillingConfig, ORIGINAL_PRO_PRICE_USD, SubscriptionPlan } from '../data/plans';
 import { PlanPaymentPanel } from './PlanPaymentPanel';
 import { PreLoginPlanGate } from './PreLoginPlanGate';
 
@@ -318,12 +318,12 @@ export const WelcomeOnboardingModal: React.FC<WelcomeOnboardingModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#182810]/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
+      className="fixed inset-0 z-50 bg-[#182810]/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-label="SmartClass KH Welcome & Registration"
     >
-      <div className="w-full max-w-3xl max-h-[92vh] bg-white border border-[#C6D1BD] rounded-xl shadow-2xl overflow-hidden flex flex-col">
+      <div className="w-full max-w-3xl max-h-[94dvh] sm:max-h-[92vh] bg-white border border-[#C6D1BD] rounded-t-2xl sm:rounded-xl shadow-2xl overflow-hidden flex flex-col">
         {/* Top brand band */}
         <div className="bg-[#245308] text-white px-5 py-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -388,7 +388,7 @@ export const WelcomeOnboardingModal: React.FC<WelcomeOnboardingModalProps> = ({
         )}
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6 bg-[#F6F8F4]">
+        <div className="flex-1 overflow-y-auto pw-scroll p-4 sm:p-6 pb-[calc(20px+env(safe-area-inset-bottom))] bg-[#F6F8F4]">
           {accessError && (
             <div className="mb-4 px-3.5 py-2.5 rounded border border-red-200 bg-red-50 text-red-800 text-xs font-medium">
               {accessError}
@@ -585,8 +585,16 @@ export const WelcomeOnboardingModal: React.FC<WelcomeOnboardingModalProps> = ({
               {!isApproved && (
                 <div className="bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 text-xs sm:text-sm text-amber-950 font-semibold leading-relaxed">
                   {isKm
-                    ? '🔒 ចំណាំសំខាន់៖ ការតម្លើងកម្មវិធី (Install) មិនទាន់អនុញ្ញាតឱ្យប្រើកម្មវិធីណាមួយបានទេ។ សូមចុច "បន្ទាប់៖ ជ្រើសគម្រោង Free ឬ Pro" ដើម្បីចុះឈ្មោះ (បើ Pro ត្រូវបង់ប្រាក់ $5/១ ឆ្នាំ បញ្ចុះពី $8 និងថតវិក្កយបត្រជាមុន) ហើយរង់ចាំ Admin Approve ទើបចូលប្រើបាន!'
-                    : '🔒 Important: Installing the app does not unlock any tools yet. Please continue to choose Free or Pro (Pro requires $5/year payment — discounted from $8 — with receipt photo) and wait for Admin approval.'}
+                    ? `🔒 ចំណាំសំខាន់៖ ការតម្លើងកម្មវិធី (Install) មិនទាន់អនុញ្ញាតឱ្យប្រើកម្មវិធីណាមួយបានទេ។ សូមចុច "បន្ទាប់៖ ជ្រើសគម្រោង Free ឬ Pro" ដើម្បីចុះឈ្មោះ (បើ Pro ត្រូវបង់ប្រាក់ $${billingConfig.priceUsd}/១ ឆ្នាំ${
+                        billingConfig.priceUsd < ORIGINAL_PRO_PRICE_USD
+                          ? ` បញ្ចុះពី $${ORIGINAL_PRO_PRICE_USD}`
+                          : ''
+                      } និងថត/ភ្ជាប់វិក្កយបត្រជាចាំបាច់) ហើយរង់ចាំ Admin Approve ទើបចូលប្រើបាន!`
+                    : `🔒 Important: Installing the app does not unlock any tools yet. Please continue to choose Free or Pro (Pro requires $${billingConfig.priceUsd}/year payment${
+                        billingConfig.priceUsd < ORIGINAL_PRO_PRICE_USD
+                          ? ` — discounted from $${ORIGINAL_PRO_PRICE_USD}`
+                          : ''
+                      } — with a required receipt photo) and wait for Admin approval.`}
                 </div>
               )}
 

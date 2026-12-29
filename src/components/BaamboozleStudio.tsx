@@ -1,17 +1,24 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import {
   AlertTriangle,
   ArrowLeft,
+  BookOpen,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
   Gift,
   Globe,
   Image as ImageIcon,
   Maximize2,
   Minimize2,
+  Minus,
+  Monitor,
   Pencil,
   Play,
   Plus,
@@ -19,9 +26,11 @@ import {
   Repeat,
   RotateCcw,
   Search,
+  Share2,
   Sigma,
   Trash2,
   Trophy,
+  Upload,
   Volume2,
   VolumeX,
   X,
@@ -67,7 +76,7 @@ interface BaamboozleStudioProps {
   }) => void;
 }
 
-type BzView = 'home' | 'games' | 'create' | 'play';
+type BzView = 'home' | 'games' | 'create' | 'play' | 'study';
 
 interface BoardTile {
   number: number;
@@ -81,6 +90,236 @@ interface BoardTile {
 
 const STORAGE_GAMES_KEY = 'pw_baamboozle_games_v1';
 const STORAGE_PUBLIC_URL_KEY = 'pw_menti_public_url_v1';
+const OFFICIAL_BAAMBOOZLE_GAMES_URL = 'https://www.baamboozle.com/games';
+const MAX_BAAMBOOZLE_TEAMS = 12;
+const TEAM_BADGE_COLORS = [
+  '#EF4444',
+  '#1D7BE8',
+  '#08C48C',
+  '#F59E0B',
+  '#7B4EFF',
+  '#EC4899',
+  '#0694A2',
+  '#F97316',
+  '#6366F1',
+  '#84CC16',
+  '#14B8A6',
+  '#E11D48',
+];
+
+interface SearchTopicPreset {
+  id: string;
+  query: string;
+  labelKm: string;
+  labelEn: string;
+  category: BaamboozleCategory | 'all';
+  synonyms: string[];
+}
+
+const SEARCH_TOPIC_PRESETS: SearchTopicPreset[] = [
+  {
+    id: 'topic-math',
+    query: 'Math',
+    labelKm: 'គណិតវិទ្យា (MathType)',
+    labelEn: 'Math & MathType',
+    category: 'math',
+    synonyms: ['math', 'mathtype', 'គណិត', 'ប្រភាគ', 'fraction', 'ស្វ័យគុណ', 'power', 'powers', 'វិជ្ជមាន', 'អវិជ្ជមាន', 'algebra', 'ពិជគណិត', 'លីមីត', 'limit', 'ដេរីវេ', 'derivative', 'integral', 'សមីការ', 'ស្វ៊ីត', 'ស្វ៊ីតនព្វន្ត', 'ស្វ៊ីតធរណីមាត្រ', 'sequence', 'arithmetic', 'geometric', 'ថ្នាក់ទី១១', '5038483', 'វិធីបូក', 'បូក', 'addition', '3998916', 'ការប្រាក់សមាសធាតុ', 'ផលបូកអនន្ត', '5038484', 'ចំនួនសនិទាន', 'ទម្រង់ស្តង់ដារ', 'វិទ្យាសាស្ត្រ', 'scientific notation', 'និទស្សន្ត', 'exponent', '2556242'],
+  },
+  {
+    id: 'topic-geometry',
+    query: 'Geometry',
+    labelKm: 'ធរណីមាត្រ & ក្រឡាផ្ទៃ',
+    labelEn: 'Geometry & Area',
+    category: 'math',
+    synonyms: ['geometry', 'ធរណីមាត្រ', 'ក្រឡាផ្ទៃ', 'ត្រីកោណ', 'pythagoras', 'ពីតាករ', 'area', 'perimeter', 'មុំ', 'បរិមាត្រ', 'ការេ', 'ចតុកោណកែង', 'រង្វង់', 'អង្កត់ផ្ចិត', '3891929', 'ចំណុច', 'បន្ទាត់', 'កន្លះបន្ទាត់', 'អង្កត់', '2011353'],
+  },
+  {
+    id: 'topic-time',
+    query: 'ពេលវេលា',
+    labelKm: 'ពេលវេលា & ការអានម៉ោង',
+    labelEn: 'Telling Time & Units',
+    category: 'math',
+    synonyms: ['time', 'clock', 'ពេលវេលា', 'ម៉ោង', 'នាទី', 'វិនាទី', 'នាឡិកា', 'ខ្នាតពេលវេលា', '3733716'],
+  },
+  {
+    id: 'topic-physics',
+    query: 'Physics',
+    labelKm: 'រូបវិទ្យា (Physics)',
+    labelEn: 'Science & Physics',
+    category: 'science',
+    synonyms: ['physics', 'science', 'រូបវិទ្យា', 'វិទ្យាសាស្ត្រ', 'newton', 'ញូតុន', 'ohm', 'អូម', 'light', 'ពន្លឺ', 'energy', 'ថាមពល', 'អគ្គិសនីស្តាទិច', 'គូឡុំ', 'ដែនអគ្គិសនី', 'coulomb', 'electric field', 'ev', '881260', 'រលក', 'wave', 'waves', 'រលកទទឹង', 'រលកបណ្តោយ', 'ជំហានរលក', 'ហ្វ្រេកង់', 'មេកានិច', 'អេឡិចត្រូម៉ាញេទិច', '881270', 'pv=nrt', 'កំបោររស់', 'cao', 'ល្បឿនប្រតិកម្ម', 'អ៊ុយរ៉ាញ៉ូម', '881300'],
+  },
+  {
+    id: 'topic-chemistry',
+    query: 'Chemistry',
+    labelKm: 'គីមីវិទ្យា (Chemistry)',
+    labelEn: 'Chemistry & Elements',
+    category: 'science',
+    synonyms: ['chemistry', 'គីមី', 'ធាតុគីមី', 'element', 'ph', 'acid', 'អាស៊ីត', 'បាស', 'base', 'អំបិល', 'salt', 'លំនឹងគីមី', 'equilibrium', 'le chatelier', 'poh', 'ka', 'h2o', 'nacl', 'oxygen', 'gold', '881280'],
+  },
+  {
+    id: 'topic-biology',
+    query: 'Biology',
+    labelKm: 'ជីវវិទ្យា & រាងកាយ',
+    labelEn: 'Biology & Human Body',
+    category: 'science',
+    synonyms: ['biology', 'ជីវវិទ្យា', 'រាងកាយ', 'heart', 'បេះដូង', 'dna', 'adn', 'arn', 'rna', 'gene', 'សែន', 'ក្រមសេនេទិច', 'codon', 'ប្រូតេអ៊ីន', 'cell', 'កោសិកា', 'plant', 'រុក្ខជាតិ', 'vitamin', 'microscope', 'មីក្រូទស្សន៍', 'អូគុយលែ', 'អុបសិចទីប', 'ភាវៈរស់', '5009127', 'រុក្ខជាតិមានផ្កា', 'រូបផ្គុំកោសិកា', 'រស្មីសំយោគ', 'ឫស', 'ស្លឹក', 'ផ្កា', 'photosynthesis', '881240', '881290'],
+  },
+  {
+    id: 'topic-khmer-history',
+    query: 'ប្រវត្តិសាស្ត្រ',
+    labelKm: 'ប្រវត្តិសាស្ត្រ & អង្គរ',
+    labelEn: 'Khmer History & Angkor',
+    category: 'khmer',
+    synonyms: ['history', 'ប្រវត្តិ', 'ប្រវត្តិសាស្ត្រ', 'angkor', 'អង្គរ', 'វប្បធម៌', 'កម្ពុជា', 'cambodia', 'ប្រាសាទ', 'ជ្វា', 'សែលេន្ទ្រ', 'រដ្ឋមន', 'អំបូរខ្មែរ', 'មីយ៉ាន់ម៉ា', 'ជ័យវរ្ម័នទី២', '1678945', 'ចតុមុខ', 'លង្វែក', 'ពញាយ៉ាត', 'ចន្ទរាជា', 'ស្តេចកន', '3002997'],
+  },
+  {
+    id: 'topic-khmer-lang',
+    query: 'ភាសាខ្មែរ',
+    labelKm: 'ភាសាខ្មែរ & វេយ្យាករណ៍',
+    labelEn: 'Khmer Grammar & Proverbs',
+    category: 'khmer',
+    synonyms: ['khmer', 'ភាសាខ្មែរ', 'វេយ្យាករណ៍', 'សុភាសិត', 'ព្យញ្ជនៈ', 'ស្រៈ', 'នាម', 'កិរិយាសព្ទ', 'ពន្យល់ពាក្យ', 'វចនានុក្រម', 'សិលាចារឹក', 'បេតិកភណ្ឌ', '4847281', 'គុណកិរិយា', 'ល្បះ', 'កាព្យ', 'ពាក្យចួន', 'រណ្ដំ', '881250'],
+  },
+  {
+    id: 'topic-khmer-typing',
+    query: 'Unicode',
+    labelKm: 'វាយអក្សរខ្មែរ Unicode (NiDA)',
+    labelEn: 'Khmer Unicode Typing (NiDA)',
+    category: 'khmer',
+    synonyms: ['unicode', 'nida', 'typing', 'keyboard', 'វាយអក្សរ', 'ក្ដារចុច', 'shift', 'alt', 'អង្គរវត្ត', 'កុំព្យូទ័រ', 'រចនាសម្ព័ន្ធ', '881224'],
+  },
+  {
+    id: 'topic-ict',
+    query: 'ICT',
+    labelKm: 'ព័ត៌មានវិទ្យា (ICT / កុំព្យូទ័រ)',
+    labelEn: 'ICT & Computer Basics',
+    category: 'science',
+    synonyms: ['ict', 'computer', 'កុំព្យូទ័រ', 'ព័ត៌មានវិទ្យា', 'hardware', 'software', 'monitor', 'cpu', 'ram', 'ssd', 'shortcut', 'ctrl', 'windows', 'word', 'excel'],
+  },
+  {
+    id: 'topic-civics',
+    query: 'សីលធម៌',
+    labelKm: 'សីលធម៌ & ពលរដ្ឋ',
+    labelEn: 'Civics & Etiquette',
+    category: 'khmer',
+    synonyms: ['civics', 'សីលធម៌', 'ពលរដ្ឋ', 'សុជីវធម៌', 'ចរាចរណ៍', 'បាវចនា', 'វិន័យ', 'ពលរដ្ឋល្អ', 'យុវជន', 'កាតព្វកិច្ច', 'បរិស្ថាន', '4150879', 'គំនិតច្នៃប្រឌិត', 'បង្កើតថ្មី', 'ទំនួលខុសត្រូវ', 'ការសម្រេចចិត្ត', 'សីលធម៌ថ្នាក់ទី១០', '1367136'],
+  },
+  {
+    id: 'topic-english-grammar',
+    query: 'Grammar',
+    labelKm: 'English Grammar & Tenses',
+    labelEn: 'English Grammar & Tenses',
+    category: 'english',
+    synonyms: ['english', 'អង់គ្លេស', 'grammar', 'tense', 'tenses', 'verb', 'past', 'present', 'future', 'វេយ្យាករណ៍អង់គ្លេស'],
+  },
+  {
+    id: 'topic-english-speaking',
+    query: 'Speaking',
+    labelKm: 'English Speaking & Daily Life',
+    labelEn: 'English Speaking & Vocab',
+    category: 'english',
+    synonyms: ['speaking', 'vocab', 'vocabulary', 'trivia', 'daily', 'fruits', 'greet', 'conversation', 'សន្ទនា'],
+  },
+  {
+    id: 'topic-colors',
+    query: 'Colors',
+    labelKm: 'ពណ៌ & ការលាយពណ៌ (Colors)',
+    labelEn: 'Colors & Mixing Colors',
+    category: 'english',
+    synonyms: ['color', 'colors', 'colour', 'colours', 'ពណ៌', 'លាយពណ៌', 'mixing', 'red', 'yellow', 'orange', 'green', 'blue', 'purple', '582317'],
+  },
+  {
+    id: 'topic-numbers-shapes',
+    query: 'Shapes',
+    labelKm: 'លេខ 11-20 រូបរាង & ពណ៌',
+    labelEn: 'Numbers 11-20, Shapes & Colors',
+    category: 'english',
+    synonyms: ['numbers', 'number', '11-20', '11 to 20', 'shapes', 'shape', 'circle', 'triangle', 'square', 'rectangle', 'star', 'heart', 'oval', 'diamond', 'pentagon', 'hexagon', 'លេខ', 'រូបរាង', 'រង្វង់', 'ត្រីកោណ', 'ការ៉េ', '398009'],
+  },
+  {
+    id: 'topic-english-review',
+    query: 'What colour',
+    labelKm: "រំលឹកពាក្យ & ប្រយោគ (It's...)",
+    labelEn: "What colour / number / object?",
+    category: 'english',
+    synonyms: ['what colour', 'what color', 'what is it', 'what number', "it's", '1-10', 'numbers 1-10', 'pencil', 'book', 'ruler', 'eraser', 'apple', 'house', 'splash', '45279', 'សម្ភារៈសិក្សា'],
+  },
+  {
+    id: 'topic-written-numbers',
+    query: 'Written Numbers',
+    labelKm: 'លេខជាអក្សរអង់គ្លេស (10–2,025)',
+    labelEn: 'Written Numbers Quiz',
+    category: 'english',
+    synonyms: ['written numbers', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'twenty', 'thirty', 'forty', 'hundred', 'thousand', 'teen', 'ty', '239752', 'លេខជាអក្សរ'],
+  },
+  {
+    id: 'topic-counting',
+    query: 'How Many',
+    labelKm: 'រាប់ចំនួនសត្វ & វត្ថុ (How Many?)',
+    labelEn: 'How Many? Counting 1-15',
+    category: 'english',
+    synonyms: ['how many', 'count', 'counting', 'រាប់', 'រាប់ចំនួន', 'turtles', 'rabbits', 'fish', 'beach balls', 'ladybugs', 'cupcakes', 'butterflies', '4384'],
+  },
+  {
+    id: 'topic-asean',
+    query: 'ASEAN',
+    labelKm: 'ភូមិវិទ្យាអាស៊ាន (ASEAN)',
+    labelEn: 'ASEAN & Cambodia Geo',
+    category: 'geography',
+    synonyms: ['asean', 'អាស៊ាន', 'ភូមិវិទ្យា', 'geography', 'laos', 'thailand', 'vietnam', 'malaysia', 'singapore', 'រាជធានី', 'capital'],
+  },
+  {
+    id: 'topic-agri-industry',
+    query: 'កសិកម្ម',
+    labelKm: 'កសិកម្ម & បដិវត្តន៍ឧស្សាហកម្ម',
+    labelEn: 'Agriculture, Industry & Climate',
+    category: 'geography',
+    synonyms: ['កសិកម្ម', 'agriculture', 'ឧស្សាហកម្ម', 'industry', 'បដិវត្តន៍ឧស្សាហកម្ម', 'កម្ដៅសាកល', 'global warming', 'co2', '5210615'],
+  },
+  {
+    id: 'topic-population',
+    query: 'ប្រជាជន',
+    labelKm: 'ប្រជាជន បំលាស់លំនៅ & សុខភាព',
+    labelEn: 'Population, Migration & Health',
+    category: 'geography',
+    synonyms: ['ប្រជាជន', 'population', 'ដង់ស៊ីតេ', 'បំលាស់លំនៅ', 'migration', 'គ្រុនចាញ់', 'malaria', 'អេដស៍', 'hiv', 'aids', 'អក្ខរភាព', 'literacy', 'ភូមិវិទ្យាទី១២', '3979797'],
+  },
+  {
+    id: 'topic-solar',
+    query: 'Solar',
+    labelKm: 'ភព & ប្រព័ន្ធព្រះអាទិត្យ',
+    labelEn: 'Solar System & World',
+    category: 'geography',
+    synonyms: ['solar', 'planet', 'ភព', 'mars', 'jupiter', 'saturn', 'ocean', 'world', 'continent', 'everest'],
+  },
+  {
+    id: 'topic-riddles',
+    query: 'Riddles',
+    labelKm: 'ល្បែងប្រាជ្ញា & សត្វ',
+    labelEn: 'Riddles & Animals',
+    category: 'riddles',
+    synonyms: ['riddle', 'riddles', 'animal', 'animals', 'សត្វ', 'ល្បែងប្រាជ្ញា', 'brain', 'teaser', 'ទាយ', 'ទាយពាក្យ', 'zebra'],
+  },
+];
+
+function expandSearchTokens(rawQuery: string): string[] {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return [];
+  const tokens = new Set<string>([q]);
+  for (const preset of SEARCH_TOPIC_PRESETS) {
+    if (
+      preset.query.toLowerCase().includes(q) ||
+      preset.labelKm.toLowerCase().includes(q) ||
+      preset.labelEn.toLowerCase().includes(q) ||
+      preset.synonyms.some((syn) => syn.includes(q) || q.includes(syn))
+    ) {
+      tokens.add(preset.query.toLowerCase());
+      preset.synonyms.forEach((syn) => tokens.add(syn));
+    }
+  }
+  return Array.from(tokens);
+}
 
 function isPrivatePreviewUrl(url: string): boolean {
   try {
@@ -172,18 +411,42 @@ export const BaamboozleStudio: React.FC<BaamboozleStudioProps> = ({
   // Navigation & filter state
   const [view, setView] = useState<BzView>(initialCode ? 'games' : 'home');
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchDropdownOpen, setSearchDropdownOpen] = useState(false);
+  const searchBoxRef = useRef<HTMLDivElement | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<BaamboozleCategory | 'all'>('all');
   const [soundEnabled, setSoundEnabled] = useState(true);
 
+  useEffect(() => {
+    if (!searchDropdownOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+        setSearchDropdownOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSearchDropdownOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [searchDropdownOpen]);
+
   // Setup modal state
   const [setupGame, setSetupGame] = useState<BaamboozleGame | null>(null);
-  const [teamCount, setTeamCount] = useState<2 | 3 | 4>(3);
-  const [teamDraftNames, setTeamDraftNames] = useState<string[]>([
-    'Team 1',
-    'Team 2',
-    'Team 3',
-    'Team 4',
-  ]);
+  // Study & Slideshow state
+  const [studyGame, setStudyGame] = useState<BaamboozleGame | null>(null);
+  const [studyHideAnswers, setStudyHideAnswers] = useState(false);
+  const [revealedStudyIds, setRevealedStudyIds] = useState<Record<string, boolean>>({});
+  const [slideshowOpen, setSlideshowOpen] = useState(false);
+  const [slideshowIndex, setSlideshowIndex] = useState(0);
+  const [slideshowShowAnswer, setSlideshowShowAnswer] = useState(false);
+  const [teamCount, setTeamCount] = useState<number>(3);
+  const [teamDraftNames, setTeamDraftNames] = useState<string[]>(() =>
+    Array.from({ length: MAX_BAAMBOOZLE_TEAMS }, (_, i) => `Team ${i + 1}`)
+  );
   const [gameMode, setGameMode] = useState<BaamboozleMode>('classic');
   const [gridSize, setGridSize] = useState<9 | 12 | 16 | 24>(9);
   const [shuffleTiles, setShuffleTiles] = useState(true);
@@ -219,6 +482,12 @@ export const BaamboozleStudio: React.FC<BaamboozleStudioProps> = ({
     }
   });
 
+  // Bulk import modal state (paste Q&A from Word/Excel/web or upload CSV/TXT)
+  const [importOpen, setImportOpen] = useState(false);
+  const [importTitle, setImportTitle] = useState('');
+  const [importCategory, setImportCategory] = useState<BaamboozleCategory>('english');
+  const [importRawText, setImportRawText] = useState('');
+
   // Auto-open setup if deep-linked with ?baamboozle=CODE
   useEffect(() => {
     if (!initialCode) return;
@@ -242,15 +511,129 @@ export const BaamboozleStudio: React.FC<BaamboozleStudioProps> = ({
     }
   };
 
-  // Filtered library
+  // Filtered library (matches title, description, category, code, author, bilingual synonyms, AND question/answer text!)
   const filteredGames = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const tokens = expandSearchTokens(q);
     return allGames.filter((g) => {
       if (categoryFilter !== 'all' && g.category !== categoryFilter) return false;
       if (!q) return true;
-      return `${g.title} ${g.description} ${g.category} ${g.code}`.toLowerCase().includes(q);
+      const meta = `${g.title} ${g.description} ${g.category} ${g.code} ${g.author}`.toLowerCase();
+      if (tokens.some((tok) => meta.includes(tok))) return true;
+      return g.questions.some((item) => {
+        const qa = `${item.prompt} ${item.answer}`.toLowerCase();
+        return qa.includes(q) || tokens.some((tok) => tok.length >= 3 && qa.includes(tok));
+      });
     });
   }, [allGames, searchQuery, categoryFilter]);
+
+  // Suggestions shown inside the live search dropdown
+  const matchingTopicPresets = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return SEARCH_TOPIC_PRESETS;
+    return SEARCH_TOPIC_PRESETS.filter(
+      (preset) =>
+        preset.labelKm.toLowerCase().includes(q) ||
+        preset.labelEn.toLowerCase().includes(q) ||
+        preset.query.toLowerCase().includes(q) ||
+        preset.synonyms.some((syn) => syn.includes(q) || q.includes(syn))
+    );
+  }, [searchQuery]);
+
+  const matchingQuestionSnippets = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (q.length < 2) return [];
+    const hits: { game: BaamboozleGame; question: BaamboozleQuestion }[] = [];
+    for (const g of allGames) {
+      for (const item of g.questions) {
+        if (
+          item.prompt.toLowerCase().includes(q) ||
+          item.answer.toLowerCase().includes(q)
+        ) {
+          hits.push({ game: g, question: item });
+          if (hits.length >= 5) return hits;
+        }
+      }
+    }
+    return hits;
+  }, [allGames, searchQuery]);
+
+  const dropdownGames = useMemo(() => {
+    const q = searchQuery.trim();
+    if (!q) return allGames.slice(0, 6);
+    return filteredGames.slice(0, 6);
+  }, [allGames, filteredGames, searchQuery]);
+
+  // Parse pasted lines (Tab / | / :: / ;) into playable Baamboozle questions
+  const parsedImportQuestions = useMemo((): BaamboozleQuestion[] => {
+    const lines = importRawText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+    const out: BaamboozleQuestion[] = [];
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      let parts: string[] = [];
+      if (line.includes('\t')) parts = line.split('\t');
+      else if (line.includes('|')) parts = line.split('|');
+      else if (line.includes('::')) parts = line.split('::');
+      else if (line.includes(';')) parts = line.split(';');
+      else if (line.includes(' - ')) parts = line.split(' - ');
+      const prompt = (parts[0] || '').trim();
+      const answer = (parts[1] || '').trim();
+      if (!prompt || !answer) continue;
+      const maybePts = parseInt((parts[2] || '').trim(), 10);
+      const points = Number.isFinite(maybePts) && maybePts >= 5 && maybePts <= 100 ? maybePts : 15;
+      out.push({
+        id: `imp-${i}-${Date.now().toString(36).slice(-3)}`,
+        prompt,
+        answer,
+        points,
+      });
+    }
+    return out;
+  }, [importRawText]);
+
+  const handleSaveImportedGame = () => {
+    if (parsedImportQuestions.length === 0) {
+      onNotify(
+        isKm
+          ? 'សូមបញ្ចូលសំណួរ | ចម្លើយ យ៉ាងតិច ១ ជួរជាមុន!'
+          : 'Please paste at least 1 "Question | Answer" line first.'
+      );
+      return;
+    }
+    const cleanTitle =
+      importTitle.trim() ||
+      (isKm
+        ? `ហ្គេមនាំចូល (${parsedImportQuestions.length} សំណួរ)`
+        : `Imported Game (${parsedImportQuestions.length} Q)`);
+    const newGame: BaamboozleGame = {
+      id: createBaamboozleId('imp'),
+      code: generateBaamboozleCode(),
+      title: cleanTitle,
+      description: isKm
+        ? `នាំចូលរហ័ស · ${parsedImportQuestions.length} សំណួរ (លេងបានភ្លាមៗមិនបាច់ Login Baamboozle)`
+        : `Quick imported · ${parsedImportQuestions.length} questions (no external login needed)`,
+      category: importCategory,
+      author: isKm ? 'នាំចូលដោយគ្រូ' : 'Teacher Import',
+      plays: 0,
+      updatedAt: Date.now(),
+      isCustom: true,
+      questions: parsedImportQuestions,
+    };
+    setCustomGames((prev) => [newGame, ...prev]);
+    setImportOpen(false);
+    setImportTitle('');
+    setImportRawText('');
+    setSearchQuery('');
+    setCategoryFilter('all');
+    onNotify(
+      isKm
+        ? `បាននាំចូលហ្គេម "${cleanTitle}" (${newGame.questions.length} សំណួរ) រួចរាល់!`
+        : `Imported "${cleanTitle}" (${newGame.questions.length} questions)!`
+    );
+  };
 
   const openSetup = (game: BaamboozleGame) => {
     setSetupGame(game);
@@ -259,14 +642,44 @@ export const BaamboozleStudio: React.FC<BaamboozleStudioProps> = ({
     setGridSize(defaultSize);
   };
 
+  const openStudy = (game: BaamboozleGame) => {
+    setStudyGame(game);
+    setStudyHideAnswers(false);
+    setRevealedStudyIds({});
+    setSlideshowOpen(false);
+    setSlideshowIndex(0);
+    setSlideshowShowAnswer(false);
+    setView('study');
+  };
+
+  useEffect(() => {
+    if (!slideshowOpen || !studyGame) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSlideshowOpen(false);
+      else if (e.key === 'ArrowRight') {
+        setSlideshowIndex((i) => Math.min(studyGame.questions.length - 1, i + 1));
+        setSlideshowShowAnswer(false);
+      } else if (e.key === 'ArrowLeft') {
+        setSlideshowIndex((i) => Math.max(0, i - 1));
+        setSlideshowShowAnswer(false);
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        setSlideshowShowAnswer((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [slideshowOpen, studyGame]);
+
   const buildBoardAndStart = (
     game: BaamboozleGame,
-    tCount: 2 | 3 | 4,
+    tCount: number,
     mode: BaamboozleMode,
     size: 9 | 12 | 16 | 24,
     doShuffle: boolean
   ) => {
-    const initialTeams: BaamboozleTeam[] = Array.from({ length: tCount }, (_, i) => ({
+    const safeCount = Math.max(2, Math.min(MAX_BAAMBOOZLE_TEAMS, tCount));
+    const initialTeams: BaamboozleTeam[] = Array.from({ length: safeCount }, (_, i) => ({
       id: `team-${i + 1}`,
       name: (teamDraftNames[i] || `Team ${i + 1}`).trim() || `Team ${i + 1}`,
       score: 0,
@@ -937,34 +1350,331 @@ export const BaamboozleStudio: React.FC<BaamboozleStudioProps> = ({
                 {isKm ? 'បណ្ណាល័យហ្គេម Baamboozle' : 'Baamboozle Game Library'}
               </h1>
               <p className="text-sm text-[#6B5B95] mt-1">
-                {allGames.length} {isKm ? 'ហ្គេមរួចរាល់សម្រាប់លេងក្នុងថ្នាក់' : 'games ready for one-screen play'}
+                {allGames.length}{' '}
+                {isKm
+                  ? 'ហ្គេមរួចរាល់ — លេងបានភ្លាមៗដោយមិនបាច់ Login Baamboozle.com'
+                  : 'games ready — play immediately with no Baamboozle.com login'}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setEditingGame(getBlankGame(isKm));
-                setView('create');
-              }}
-              className="px-5 py-2.5 rounded-full bg-[#7B4EFF] hover:bg-[#6538EB] text-white text-sm font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{isKm ? 'បង្កើតហ្គេមថ្មី' : 'New Game'}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setImportOpen(true)}
+                className="px-4 py-2.5 rounded-full bg-[#08C48C] hover:bg-[#059669] text-white text-sm font-extrabold inline-flex items-center gap-1.5 cursor-pointer shadow-[0_3px_0_#04835D]"
+              >
+                <Upload className="w-4 h-4" />
+                <span>{isKm ? 'នាំចូលសំណួរ' : 'Import Q&A'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingGame(getBlankGame(isKm));
+                  setView('create');
+                }}
+                className="px-5 py-2.5 rounded-full bg-[#7B4EFF] hover:bg-[#6538EB] text-white text-sm font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{isKm ? 'បង្កើតហ្គេមថ្មី' : 'New Game'}</span>
+              </button>
+            </div>
           </div>
 
-          {/* Search & Category Filter */}
-          <div className="flex flex-col md:flex-row gap-3">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-[#7B4EFF] absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={isKm ? 'ស្វែងរកហ្គេម ឬលេខកូដ...' : 'Search games or 6-digit code...'}
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-[#D8C8FF] text-sm focus:outline-none focus:border-[#7B4EFF]"
-              />
+          {/* Search, Explore & Category Filter */}
+          <div className="space-y-3">
+            <div className="flex flex-col lg:flex-row gap-2.5">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const q = searchQuery.trim();
+                  if (!q) {
+                    setSearchDropdownOpen(true);
+                    onNotify(
+                      isKm
+                        ? 'សូមជ្រើសមុខវិជ្ជា ឬវាយពាក្យស្វែងរកមេរៀន!'
+                        : 'Pick a subject or type a keyword to search!'
+                    );
+                    return;
+                  }
+                  setSearchDropdownOpen(false);
+                  onNotify(
+                    isKm
+                      ? `រកឃើញ ${filteredGames.length} ហ្គេមក្នុងបណ្ណាល័យសម្រាប់ "${q}"`
+                      : `Found ${filteredGames.length} local game(s) for "${q}"`
+                  );
+                }}
+                className="flex flex-1 items-center gap-2"
+              >
+                <div ref={searchBoxRef} className="relative flex-1">
+                  <Search className="w-4 h-4 text-[#7B4EFF] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onFocus={() => setSearchDropdownOpen(true)}
+                    onClick={() => setSearchDropdownOpen(true)}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setSearchDropdownOpen(true);
+                    }}
+                    placeholder={
+                      isKm
+                        ? 'ស្វែងរកមុខវិជ្ជា (គណិត, រូបវិទ្យា, ខ្មែរ, អង់គ្លេស...) ឬលេខកូដ...'
+                        : 'Search subjects (Math, Physics, Khmer, English...), lessons, or code...'
+                    }
+                    className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-white border-2 border-[#D8C8FF] text-sm focus:outline-none focus:border-[#7B4EFF] shadow-sm"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setCategoryFilter('all');
+                        setSearchDropdownOpen(true);
+                      }}
+                      aria-label={isKm ? 'សម្អាត' : 'Clear search'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-[#7B4EFF] hover:bg-[#EDE5FF] cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+
+                  {/* Interactive Search Autocomplete Dropdown (Subjects, Games, Q&A Matches) */}
+                  {searchDropdownOpen && (
+                    <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-40 bg-white border-2 border-[#D8C8FF] rounded-2xl shadow-2xl overflow-hidden max-h-[68vh] overflow-y-auto">
+                      {/* Quick Subject / Topic Chips */}
+                      {matchingTopicPresets.length > 0 && (
+                        <div className="p-3 border-b border-[#F1EAFF]">
+                          <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#7B4EFF] mb-2 flex items-center justify-between">
+                            <span>
+                              {searchQuery.trim()
+                                ? isKm
+                                  ? 'មុខវិជ្ជា & ប្រធានបទដែលត្រូវគ្នា'
+                                  : 'Matching Subjects & Topics'
+                                : isKm
+                                  ? 'ជ្រើសមុខវិជ្ជា & ប្រធានបទមានស្រាប់'
+                                  : 'Browse Available Subjects & Topics'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setSearchDropdownOpen(false)}
+                              className="text-[#9483C4] hover:text-[#5B21B6] cursor-pointer"
+                              aria-label="Close"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {matchingTopicPresets.map((preset) => (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                onClick={() => {
+                                  setSearchQuery(preset.query);
+                                  setCategoryFilter('all');
+                                  setSearchDropdownOpen(false);
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg bg-[#F5F0FF] hover:bg-[#7B4EFF] hover:text-white text-[#4B28B5] text-xs font-bold transition-colors cursor-pointer"
+                              >
+                                {isKm ? preset.labelKm : preset.labelEn}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Direct Matching Games (one-click Play!) */}
+                      {dropdownGames.length > 0 && (
+                        <div className="p-3 border-b border-[#F1EAFF]">
+                          <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#0694A2] mb-1.5">
+                            {searchQuery.trim()
+                              ? isKm
+                                ? `ហ្គេមដែលរកឃើញ (${filteredGames.length})`
+                                : `Matching Games (${filteredGames.length})`
+                              : isKm
+                                ? 'ហ្គេមណែនាំលេងភ្លាមៗ (មិនបាច់ Login)'
+                                : 'Popular Ready-to-Play Games (No Login)'}
+                          </div>
+                          <div className="space-y-1">
+                            {dropdownGames.map((g) => (
+                              <div
+                                key={g.id}
+                                className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl hover:bg-[#F8F5FF] transition-colors"
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSearchQuery(g.title);
+                                    setCategoryFilter('all');
+                                    setSearchDropdownOpen(false);
+                                  }}
+                                  className="min-w-0 flex-1 text-left cursor-pointer"
+                                >
+                                  <div className="font-bold text-xs sm:text-sm text-[#2D1B69] truncate">
+                                    {g.title}
+                                  </div>
+                                  <div className="text-[11px] text-[#6B5B95] truncate">
+                                    {g.category} · {g.questions.length} Q · #{g.code}
+                                  </div>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSearchDropdownOpen(false);
+                                    openSetup(g);
+                                  }}
+                                  className="px-3 py-1 rounded-lg bg-[#7B4EFF] hover:bg-[#6538EB] text-white text-xs font-extrabold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                                >
+                                  <Play className="w-3 h-3 fill-current" />
+                                  <span>{isKm ? 'លេង' : 'Play'}</span>
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Direct Question/Answer Snippet Matches */}
+                      {matchingQuestionSnippets.length > 0 && (
+                        <div className="p-3 border-b border-[#F1EAFF]">
+                          <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#D97706] mb-1.5">
+                            {isKm ? 'សំណួរដែលត្រូវនឹងពាក្យស្វែងរក' : 'Questions Matching Your Search'}
+                          </div>
+                          <div className="space-y-1">
+                            {matchingQuestionSnippets.map((hit) => (
+                              <button
+                                key={`${hit.game.id}-${hit.question.id}`}
+                                type="button"
+                                onClick={() => {
+                                  setSearchDropdownOpen(false);
+                                  openSetup(hit.game);
+                                }}
+                                className="w-full text-left px-2.5 py-1.5 rounded-lg bg-amber-50/70 hover:bg-amber-100/80 transition-colors cursor-pointer"
+                              >
+                                <div className="text-xs font-bold text-[#2D1B69] truncate">
+                                  {hit.question.prompt}
+                                </div>
+                                <div className="text-[11px] text-[#6B5B95] truncate">
+                                  → {hit.question.answer} · <span className="font-semibold text-[#7B4EFF]">{hit.game.title}</span>
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Footer action: search externally or import */}
+                      <div className="p-2.5 bg-[#FAF7FF] flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <a
+                          href={
+                            searchQuery.trim()
+                              ? `https://www.google.com/search?q=${encodeURIComponent(
+                                  `site:baamboozle.com/game ${searchQuery.trim()}`
+                                )}`
+                              : OFFICIAL_BAAMBOOZLE_GAMES_URL
+                          }
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 font-extrabold text-[#5B21B6] hover:underline"
+                        >
+                          <Globe className="w-3.5 h-3.5" />
+                          <span>
+                            {searchQuery.trim()
+                              ? isKm
+                                ? `រុករក "${searchQuery.trim()}" លើ Baamboozle.com`
+                                : `Search "${searchQuery.trim()}" on Baamboozle.com`
+                              : isKm
+                                ? 'បើកគេហទំព័រដើម Baamboozle.com'
+                                : 'Browse official Baamboozle.com'}
+                          </span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearchDropdownOpen(false);
+                            setImportOpen(true);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#08C48C] hover:bg-[#059669] text-white font-bold cursor-pointer"
+                        >
+                          <Upload className="w-3 h-3" />
+                          <span>{isKm ? 'នាំចូលសំណួរ' : 'Import Q&A'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="submit"
+                  className="px-4 py-2.5 rounded-xl bg-[#7B4EFF] hover:bg-[#6538EB] text-white text-sm font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0 shadow-[0_3px_0_#5B2FD4]"
+                >
+                  <Search className="w-4 h-4" />
+                  <span>{isKm ? 'រុករក' : 'Explore'}</span>
+                </button>
+              </form>
+
+              <a
+                href={OFFICIAL_BAAMBOOZLE_GAMES_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-4 py-2.5 rounded-xl bg-[#FFC800] hover:bg-[#F5B800] text-[#2D1B69] text-sm font-extrabold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 shadow-[0_3px_0_#D9A500] transition-colors"
+              >
+                <Globe className="w-4 h-4" />
+                <span>{isKm ? 'លីងដើម Baamboozle.com' : 'Official Baamboozle.com'}</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
             </div>
+
+            {/* Quick external lesson discovery helper when a query is entered */}
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-white/80 border border-[#E4D8FF] rounded-xl px-3.5 py-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-[#584B7A]">
+                <Globe className="w-3.5 h-3.5 text-[#7B4EFF] shrink-0" />
+                {searchQuery.trim() ? (
+                  <>
+                    <span>
+                      {isKm
+                        ? `ចង់រកមេរៀន "${searchQuery.trim()}" បន្ថែមលើគេហទំព័រដើម?`
+                        : `Want more "${searchQuery.trim()}" lessons from the official site?`}
+                    </span>
+                    <a
+                      href={`https://www.google.com/search?q=${encodeURIComponent(
+                        `site:baamboozle.com/game ${searchQuery.trim()}`
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EDE5FF] hover:bg-[#DFD2FF] text-[#5B21B6] font-extrabold"
+                    >
+                      <Search className="w-3 h-3" />
+                      <span>{isKm ? 'រុករកមេរៀនលើ Baamboozle' : 'Find on Baamboozle'}</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(searchQuery.trim());
+                        onNotify(
+                          isKm
+                            ? 'បានចម្លងពាក្យស្វែងរក! បិទភ្ជាប់លើ Baamboozle.com បានភ្លាម។'
+                            : 'Copied keyword! Paste it into Baamboozle.com search.'
+                        );
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] font-bold cursor-pointer"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>{isKm ? 'ចម្លងពាក្យ' : 'Copy'}</span>
+                    </button>
+                  </>
+                ) : (
+                  <span>
+                    {isKm
+                      ? 'ហ្គេមក្នុងបណ្ណាល័យ SmartClass KH ទាំងអស់ ស្វែងរក និងលេងបានភ្លាមៗ (Offline, មិនបាច់ Login Baamboozle)។ ចង់យកមេរៀនពីខាងក្រៅមកលេង ចុច "នាំចូលសំណួរ"!'
+                      : 'All SmartClass KH library games play instantly offline with zero Baamboozle login. Paste Q&A via "Import Q&A" to add any external lesson!'}
+                  </span>
+                )}
+              </div>
+              <span className="text-[11px] font-bold text-[#7B4EFF] font-mono tabular-nums">
+                {filteredGames.length} / {allGames.length}
+              </span>
+            </div>
+
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
               <button
                 type="button"
@@ -994,6 +1704,60 @@ export const BaamboozleStudio: React.FC<BaamboozleStudioProps> = ({
             </div>
           </div>
 
+          {filteredGames.length === 0 && (
+            <div className="bg-white rounded-2xl border-2 border-dashed border-[#D8C8FF] p-8 text-center space-y-4">
+              <Search className="w-9 h-9 text-[#7B4EFF] mx-auto" />
+              <div className="space-y-1">
+                <h3 className="font-display font-black text-xl text-[#2D1B69]">
+                  {isKm
+                    ? `រកមិនឃើញហ្គេម "${searchQuery.trim()}" ក្នុងបណ្ណាល័យក្នុងកម្មវិធីទេ`
+                    : `No local games matched "${searchQuery.trim()}"`}
+                </h3>
+                <p className="text-sm text-[#6B5B95]">
+                  {isKm
+                    ? 'អ្នកអាចរុករកមេរៀននេះដោយផ្ទាល់នៅលើគេហទំព័រដើម Baamboozle.com ឬបង្កើតហ្គេមថ្មីផ្ទាល់ខ្លួន។'
+                    : 'Explore this topic directly on official Baamboozle.com or create a new custom game.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <a
+                  href={
+                    searchQuery.trim()
+                      ? `https://www.google.com/search?q=${encodeURIComponent(
+                          `site:baamboozle.com/game ${searchQuery.trim()}`
+                        )}`
+                      : OFFICIAL_BAAMBOOZLE_GAMES_URL
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-5 py-2.5 rounded-full bg-[#FFC800] hover:bg-[#F5B800] text-[#2D1B69] font-extrabold text-sm inline-flex items-center gap-1.5 shadow-[0_3px_0_#D9A500]"
+                >
+                  <Globe className="w-4 h-4" />
+                  <span>{isKm ? 'រុករកលើ Baamboozle.com' : 'Explore on Baamboozle.com'}</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+                <a
+                  href={OFFICIAL_BAAMBOOZLE_GAMES_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-2.5 rounded-full bg-[#EDE5FF] hover:bg-[#DFD2FF] text-[#5B21B6] font-extrabold text-sm inline-flex items-center gap-1.5"
+                >
+                  <span>{isKm ? 'ទំព័រដើម Baamboozle/games' : 'Open baamboozle.com/games'}</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setCategoryFilter('all');
+                  }}
+                  className="px-4 py-2.5 rounded-full border border-[#D8C8FF] text-[#584B7A] font-bold text-sm hover:bg-[#FAF7FF] cursor-pointer"
+                >
+                  {isKm ? 'បង្ហាញទាំងអស់' : 'Show All'}
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {filteredGames.map((game, idx) => {
               const tileColor = BAAMBOOZLE_TILE_COLORS[idx % BAAMBOOZLE_TILE_COLORS.length];
@@ -1022,10 +1786,19 @@ export const BaamboozleStudio: React.FC<BaamboozleStudioProps> = ({
                       <button
                         type="button"
                         onClick={() => openSetup(game)}
-                        className="flex-1 py-2.5 px-4 rounded-xl bg-[#7B4EFF] hover:bg-[#6538EB] text-white text-sm font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="flex-1 py-2.5 px-3 rounded-xl bg-[#7B4EFF] hover:bg-[#6538EB] text-white text-sm font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Play className="w-4 h-4 fill-current" />
                         <span>{isKm ? 'លេង' : 'Play'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openStudy(game)}
+                        className="py-2.5 px-3 rounded-xl bg-[#1D7BE8] hover:bg-[#1668C7] text-white text-sm font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                        title={isKm ? 'មើលកាតសំណួរ & Slideshow' : 'Study cards & Slideshow'}
+                      >
+                        <BookOpen className="w-4 h-4" />
+                        <span>{isKm ? 'មើល' : 'Study'}</span>
                       </button>
                       <button
                         type="button"
@@ -1067,6 +1840,291 @@ export const BaamboozleStudio: React.FC<BaamboozleStudioProps> = ({
               );
             })}
           </div>
+        </section>
+      )}
+
+      {/* ── VIEW 2B: STUDY CARD GRID & SLIDESHOW SIDEBAR ─────────────── */}
+      {view === 'study' && studyGame && (
+        <section className="flex-1 max-w-[1260px] w-full mx-auto px-4 sm:px-6 py-8">
+          <button
+            type="button"
+            onClick={() => setView('games')}
+            className="mb-4 inline-flex items-center gap-1.5 text-sm font-bold text-[#6B3FE8] hover:underline cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>{isKm ? 'ត្រឡប់ទៅបណ្ណាល័យ' : 'Back to Game Library'}</span>
+          </button>
+
+          <div className="flex flex-col lg:flex-row gap-6 items-start">
+            {/* Left Action Sidebar matching Baamboozle Study Page */}
+            <aside className="w-full lg:w-[270px] shrink-0 lg:sticky lg:top-6 bg-white rounded-2xl border border-[#E4D8FF] shadow-md overflow-hidden">
+              <div className="bg-[#0694A2] text-white px-4 py-3 text-center">
+                <div className="text-[11px] font-bold uppercase tracking-wider opacity-85">
+                  {isKm ? 'លេខកូដហ្គេម' : 'Game Code'}
+                </div>
+                <div className="font-mono font-black text-2xl tracking-wider tabular-nums">
+                  {studyGame.code}
+                </div>
+              </div>
+              <div className="p-4 space-y-4">
+                <div className="text-center space-y-1">
+                  <div className="text-xs font-bold text-[#6B5B95] flex items-center justify-center gap-2">
+                    <span className="capitalize">{studyGame.category}</span>
+                    <span>·</span>
+                    <span>? {studyGame.questions.length}</span>
+                    <span>·</span>
+                    <span>Public</span>
+                  </div>
+                  <h2 className="font-display font-black text-lg text-[#2D1B69] leading-snug">
+                    {studyGame.title}
+                  </h2>
+                  <p className="text-xs text-[#6B5B95]">{studyGame.description}</p>
+                </div>
+
+                {/* Hide / Show Answers Toggle */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStudyHideAnswers((v) => !v);
+                    setRevealedStudyIds({});
+                  }}
+                  className={`w-full py-2 px-3 rounded-lg border-2 text-xs font-extrabold flex items-center justify-between cursor-pointer transition-colors ${
+                    studyHideAnswers
+                      ? 'bg-[#F1F5F9] border-[#94A3B8] text-[#334155]'
+                      : 'bg-[#E6F8F3] border-[#08C48C] text-[#047857]'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    {studyHideAnswers ? (
+                      <EyeOff className="w-3.5 h-3.5" />
+                    ) : (
+                      <Eye className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {studyHideAnswers
+                        ? isKm
+                          ? 'ចម្លើយ៖ កំពុងលាក់'
+                          : 'Answers: Hidden'
+                        : isKm
+                          ? 'ចម្លើយ៖ កំពុងបង្ហាញ'
+                          : 'Answers: Shown'}
+                    </span>
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-white text-[11px] font-black shadow-sm">
+                    {studyHideAnswers ? (isKm ? 'បង្ហាញ' : 'Show') : isKm ? 'លាក់' : 'Hide'}
+                  </span>
+                </button>
+
+                {/* Primary Baamboozle-style Action Stack */}
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => openSetup(studyGame)}
+                    className="w-full py-2.5 rounded-xl bg-[#F5495C] hover:bg-[#E03549] text-white font-extrabold text-sm inline-flex items-center justify-center gap-2 shadow-[0_3px_0_#C82337] cursor-pointer"
+                  >
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>{isKm ? 'លេង (Play)' : 'Play'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStudyHideAnswers(false);
+                      onNotify(
+                        isKm
+                          ? 'កំពុងបង្ហាញកាតសំណួរទាំងអស់'
+                          : 'Showing all study cards'
+                      );
+                    }}
+                    className="w-full py-2.5 rounded-xl bg-[#1D7BE8] hover:bg-[#1668C7] text-white font-extrabold text-sm inline-flex items-center justify-center gap-2 shadow-[0_3px_0_#13529E] cursor-pointer"
+                  >
+                    <BookOpen className="w-4 h-4" />
+                    <span>{isKm ? 'សិក្សា (Study)' : 'Study'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSlideshowIndex(0);
+                      setSlideshowShowAnswer(false);
+                      setSlideshowOpen(true);
+                    }}
+                    className="w-full py-2.5 rounded-xl bg-[#EC4899] hover:bg-[#DB2777] text-white font-extrabold text-sm inline-flex items-center justify-center gap-2 shadow-[0_3px_0_#BE185D] cursor-pointer"
+                  >
+                    <Monitor className="w-4 h-4" />
+                    <span>{isKm ? 'បញ្ចាំងស្លាយ (Slideshow)' : 'Slideshow'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openShareModal(studyGame)}
+                    className="w-full py-2.5 rounded-xl bg-[#7B4EFF] hover:bg-[#6538EB] text-white font-extrabold text-sm inline-flex items-center justify-center gap-2 shadow-[0_3px_0_#5B2FD4] cursor-pointer"
+                  >
+                    <Share2 className="w-4 h-4" />
+                    <span>{isKm ? 'ចែករំលែក (Share)' : 'Share'}</span>
+                  </button>
+                </div>
+
+                <div className="pt-2 border-t border-[#F1EAFF] flex items-center justify-between text-[11px] font-bold text-[#6B5B95]">
+                  <span className="truncate">@{studyGame.author}</span>
+                  <span className="font-mono">▶ {studyGame.plays}</span>
+                </div>
+              </div>
+            </aside>
+
+            {/* Right Clean Card Grid matching user screenshot */}
+            <div className="flex-1 w-full grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {studyGame.questions.map((q, idx) => {
+                const isAnswerVisible = !studyHideAnswers || !!revealedStudyIds[q.id];
+                return (
+                  <div
+                    key={q.id}
+                    onClick={() => {
+                      if (studyHideAnswers) {
+                        setRevealedStudyIds((prev) => ({
+                          ...prev,
+                          [q.id]: !prev[q.id],
+                        }));
+                      }
+                    }}
+                    className={`bg-white rounded-2xl border border-[#E4D8FF] shadow-sm p-5 flex flex-col justify-between gap-4 min-h-[168px] transition-all ${
+                      studyHideAnswers ? 'cursor-pointer hover:border-[#7B4EFF]' : ''
+                    }`}
+                  >
+                    <div className="space-y-3 text-center my-auto">
+                      {q.imageUrl && (
+                        <img
+                          src={q.imageUrl}
+                          alt={`Q${idx + 1}`}
+                          referrerPolicy="no-referrer"
+                          className="w-full max-h-44 object-contain bg-white rounded-xl mx-auto"
+                        />
+                      )}
+                      <div className="font-bold text-sm sm:text-base text-[#2D2D2D] leading-relaxed whitespace-pre-line break-words">
+                        <MathText text={q.prompt} />
+                      </div>
+                      {isAnswerVisible ? (
+                        <div className="font-extrabold text-sm sm:text-base text-[#0694A2] pt-1 whitespace-pre-line">
+                          <MathText text={q.answer} />
+                        </div>
+                      ) : (
+                        <div className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#F3ECFF] text-[#6B3FE8] text-xs font-bold">
+                          <Eye className="w-3 h-3" />
+                          <span>{isKm ? 'ចុចដើម្បីមើលចម្លើយ' : 'Click to reveal'}</span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between text-xs font-black">
+                      <span className="inline-flex items-center gap-1 text-amber-500 font-mono tabular-nums">
+                        <Check className="w-3.5 h-3.5 stroke-[3]" />
+                        {q.points}
+                      </span>
+                      <span className="text-[#9483C4] font-mono text-[11px]">
+                        #{idx + 1}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Fullscreen Flashcard Slideshow Modal */}
+          {slideshowOpen && studyGame.questions[slideshowIndex] && (
+            <div className="fixed inset-0 z-[60] bg-[#1E1348] text-white flex flex-col">
+              <div className="px-5 py-3.5 flex items-center justify-between border-b border-white/15">
+                <div className="font-display font-black text-base sm:text-lg truncate">
+                  {studyGame.title}
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="font-mono font-bold text-sm text-[#FFC800] tabular-nums">
+                    {slideshowIndex + 1} / {studyGame.questions.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSlideshowOpen(false)}
+                    className="px-3.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                    <span>{isKm ? 'បិទ' : 'Close'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex-1 flex flex-col items-center justify-center p-6 sm:p-10">
+                <div className="max-w-4xl w-full bg-white text-[#2D2D2D] rounded-3xl shadow-2xl p-8 sm:p-12 text-center space-y-6">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-black font-mono">
+                    <Check className="w-3.5 h-3.5 stroke-[3]" />
+                    <span>{studyGame.questions[slideshowIndex].points} pts</span>
+                  </div>
+                  {studyGame.questions[slideshowIndex].imageUrl && (
+                    <img
+                      src={studyGame.questions[slideshowIndex].imageUrl}
+                      alt="Slide visual"
+                      referrerPolicy="no-referrer"
+                      className="max-h-72 mx-auto rounded-2xl object-contain bg-white"
+                    />
+                  )}
+                  <div className="font-bold text-2xl sm:text-4xl leading-relaxed whitespace-pre-line break-words">
+                    <MathText text={studyGame.questions[slideshowIndex].prompt} />
+                  </div>
+                  {slideshowShowAnswer ? (
+                    <div className="pt-4 border-t-2 border-dashed border-[#E4D8FF] font-extrabold text-2xl sm:text-4xl text-[#0694A2] whitespace-pre-line">
+                      <MathText text={studyGame.questions[slideshowIndex].answer} />
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setSlideshowShowAnswer(true)}
+                      className="px-8 py-3 rounded-full bg-[#1D7BE8] hover:bg-[#1668C7] text-white font-extrabold text-base shadow-[0_4px_0_#13529E] inline-flex items-center gap-2 cursor-pointer"
+                    >
+                      <Eye className="w-5 h-5" />
+                      <span>{isKm ? 'បង្ហាញចម្លើយ (Space)' : 'Show Answer (Space)'}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="px-6 py-4 flex items-center justify-center gap-4 border-t border-white/15">
+                <button
+                  type="button"
+                  disabled={slideshowIndex === 0}
+                  onClick={() => {
+                    setSlideshowIndex((i) => Math.max(0, i - 1));
+                    setSlideshowShowAnswer(false);
+                  }}
+                  className="px-5 py-2.5 rounded-full bg-white/15 hover:bg-white/25 font-extrabold text-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  <span>{isKm ? 'មុន' : 'Prev'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSlideshowShowAnswer((v) => !v)}
+                  className="px-5 py-2.5 rounded-full bg-[#FFC800] text-[#2D1B69] font-extrabold text-sm cursor-pointer"
+                >
+                  {slideshowShowAnswer
+                    ? isKm
+                      ? 'លាក់ចម្លើយ'
+                      : 'Hide Answer'
+                    : isKm
+                      ? 'បង្ហាញចម្លើយ'
+                      : 'Show Answer'}
+                </button>
+                <button
+                  type="button"
+                  disabled={slideshowIndex >= studyGame.questions.length - 1}
+                  onClick={() => {
+                    setSlideshowIndex((i) =>
+                      Math.min(studyGame.questions.length - 1, i + 1)
+                    );
+                    setSlideshowShowAnswer(false);
+                  }}
+                  className="px-5 py-2.5 rounded-full bg-[#08C48C] hover:bg-[#059669] text-white font-extrabold text-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                >
+                  <span>{isKm ? 'បន្ទាប់' : 'Next'}</span>
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
         </section>
       )}
 
@@ -1324,28 +2382,49 @@ export const BaamboozleStudio: React.FC<BaamboozleStudioProps> = ({
           {/* Outer signature purple game frame matching screenshots 3, 4, 5 */}
           <div className="w-full rounded-[28px] border-[8px] sm:border-[12px] border-[#7B4EFF] bg-[#EFEFEF] shadow-2xl overflow-hidden flex flex-col min-h-[540px]">
             {/* Golden Scoreboard Bar (#F7C552) */}
-            <div className="relative bg-[#F7C552] px-4 sm:px-8 py-3 flex items-center justify-between gap-3 border-b-2 border-[#E3B23C]">
-              <div className="flex-1 flex items-center justify-around gap-2 sm:gap-4">
+            <div className="relative bg-[#F7C552] px-3 sm:px-6 py-3 flex items-center justify-between gap-3 border-b-2 border-[#E3B23C]">
+              <div
+                className={`flex-1 flex items-center ${
+                  teams.length > 4
+                    ? 'flex-wrap justify-center gap-2'
+                    : 'justify-around gap-2 sm:gap-4'
+                }`}
+              >
                 {teams.map((team, idx) => {
                   const isActive = idx === turnIndex && !gameFinished;
+                  const teamColor = TEAM_BADGE_COLORS[idx % TEAM_BADGE_COLORS.length];
                   return (
                     <button
                       key={team.id}
                       type="button"
                       onClick={() => setTurnIndex(idx)}
-                      className="flex flex-col items-center cursor-pointer transition-transform active:scale-95"
+                      className={`flex flex-col items-center cursor-pointer transition-transform active:scale-95 ${
+                        teams.length > 4 ? 'min-w-[82px]' : ''
+                      }`}
                       title={isKm ? 'ចុចដើម្បីប្តូរវេនក្រុម' : 'Click to set active turn'}
                     >
                       <span
-                        className={`px-3 sm:px-5 py-1 rounded-md font-display font-black text-base sm:text-xl whitespace-nowrap transition-colors ${
+                        className={`inline-flex items-center gap-1.5 rounded-md font-display font-black whitespace-nowrap transition-colors ${
+                          teams.length > 4
+                            ? 'px-2.5 py-0.5 text-xs sm:text-sm'
+                            : 'px-3 sm:px-5 py-1 text-base sm:text-xl'
+                        } ${
                           isActive
                             ? 'bg-[#0694A2] text-white shadow-sm'
                             : 'text-[#3B3328]'
                         }`}
                       >
-                        {team.name}
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: isActive ? '#FFC800' : teamColor }}
+                        />
+                        <span className="truncate max-w-[110px]">{team.name}</span>
                       </span>
-                      <span className="font-mono font-black tabular-nums text-2xl sm:text-3xl text-[#2F2A22] mt-0.5 leading-none">
+                      <span
+                        className={`font-mono font-black tabular-nums text-[#2F2A22] mt-0.5 leading-none ${
+                          teams.length > 4 ? 'text-lg sm:text-xl' : 'text-2xl sm:text-3xl'
+                        }`}
+                      >
                         {team.score}
                       </span>
                     </button>
@@ -1402,21 +2481,25 @@ export const BaamboozleStudio: React.FC<BaamboozleStudioProps> = ({
                       {rankedTeams[0]?.name} — {rankedTeams[0]?.score} pts
                     </p>
                   </div>
-                  <div className="space-y-2.5">
+                  <div
+                    className={`gap-2.5 max-h-[50vh] overflow-y-auto pr-1 ${
+                      rankedTeams.length > 6 ? 'grid grid-cols-1 sm:grid-cols-2' : 'space-y-2.5'
+                    }`}
+                  >
                     {rankedTeams.map((t, rank) => (
                       <div
                         key={t.id}
-                        className={`flex items-center justify-between px-4 py-3 rounded-xl font-bold ${
+                        className={`flex items-center justify-between px-4 py-2.5 rounded-xl font-bold ${
                           rank === 0
                             ? 'bg-[#FFC800] text-[#2D1B69]'
                             : 'bg-[#F3ECFF] text-[#4B28B5]'
                         }`}
                       >
-                        <span className="inline-flex items-center gap-2.5">
-                          <span className="font-mono font-black">#{rank + 1}</span>
-                          <span>{t.name}</span>
+                        <span className="inline-flex items-center gap-2 min-w-0">
+                          <span className="font-mono font-black shrink-0">#{rank + 1}</span>
+                          <span className="truncate">{t.name}</span>
                         </span>
-                        <span className="font-mono font-black text-xl tabular-nums">
+                        <span className="font-mono font-black text-xl tabular-nums shrink-0 ml-2">
                           {t.score}
                         </span>
                       </div>
@@ -1482,11 +2565,11 @@ export const BaamboozleStudio: React.FC<BaamboozleStudioProps> = ({
                               src={activeTile.question.imageUrl}
                               alt="Question illustration"
                               referrerPolicy="no-referrer"
-                              className="w-full max-h-60 object-cover"
+                              className="w-full max-h-72 object-contain bg-white mx-auto"
                             />
                           </div>
                         )}
-                        <div className="font-serif font-bold text-2xl sm:text-4xl text-[#2D2D2D] leading-snug">
+                        <div className="font-serif font-bold text-xl sm:text-3xl text-[#2D2D2D] leading-relaxed whitespace-pre-line">
                           <MathText text={activeTile.question.prompt} />
                         </div>
                       </div>
@@ -1496,7 +2579,7 @@ export const BaamboozleStudio: React.FC<BaamboozleStudioProps> = ({
                     {answerRevealed ? (
                       <>
                         <div className="rounded-xl bg-white shadow-md px-6 py-4 text-center">
-                          <div className="font-serif font-bold text-2xl sm:text-3xl text-[#0694A2]">
+                          <div className="font-serif font-bold text-2xl sm:text-3xl text-[#0694A2] whitespace-pre-line">
                             <MathText text={activeTile.question.answer} />
                           </div>
                         </div>
@@ -1664,41 +2747,75 @@ export const BaamboozleStudio: React.FC<BaamboozleStudioProps> = ({
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="p-6 space-y-5">
-              {/* Team Count */}
-              <div className="space-y-2">
-                <label className="text-xs font-extrabold uppercase tracking-wide text-[#6B5B95]">
-                  {isKm ? 'ចំនួនក្រុម' : 'Teams'}
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {([2, 3, 4] as const).map((n) => (
+            <div className="p-6 space-y-5 max-h-[78vh] overflow-y-auto">
+              {/* Team Count (2 up to 12 teams) */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-extrabold uppercase tracking-wide text-[#6B5B95]">
+                    {isKm ? `ចំនួនក្រុម (${teamCount} ក្រុម)` : `Teams (${teamCount})`}
+                  </label>
+                  <div className="inline-flex items-center gap-1.5 bg-[#F3ECFF] rounded-full p-1">
+                    <button
+                      type="button"
+                      disabled={teamCount <= 2}
+                      onClick={() => setTeamCount((c) => Math.max(2, c - 1))}
+                      aria-label={isKm ? 'បន្ថយក្រុម' : 'Decrease teams'}
+                      className="w-6 h-6 rounded-full bg-white text-[#6B3FE8] flex items-center justify-center shadow-sm cursor-pointer disabled:opacity-40"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="font-mono font-black text-xs text-[#2D1B69] min-w-[24px] text-center tabular-nums">
+                      {teamCount}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={teamCount >= MAX_BAAMBOOZLE_TEAMS}
+                      onClick={() => setTeamCount((c) => Math.min(MAX_BAAMBOOZLE_TEAMS, c + 1))}
+                      aria-label={isKm ? 'បន្ថែមក្រុម' : 'Increase teams'}
+                      className="w-6 h-6 rounded-full bg-white text-[#6B3FE8] flex items-center justify-center shadow-sm cursor-pointer disabled:opacity-40"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                  {[2, 3, 4, 5, 6, 8].map((n) => (
                     <button
                       key={n}
                       type="button"
                       onClick={() => setTeamCount(n)}
-                      className={`py-2.5 rounded-xl font-black text-sm cursor-pointer ${
+                      className={`py-2 rounded-xl font-black text-xs sm:text-sm cursor-pointer transition-colors ${
                         teamCount === n
                           ? 'bg-[#FFC800] text-[#2D1B69] shadow-[0_3px_0_#D9A500]'
-                          : 'bg-[#F3ECFF] text-[#6B3FE8]'
+                          : 'bg-[#F3ECFF] text-[#6B3FE8] hover:bg-[#E7DCFF]'
                       }`}
                     >
                       {n} {isKm ? 'ក្រុម' : 'Teams'}
                     </button>
                   ))}
                 </div>
-                <div className="grid grid-cols-2 gap-2 pt-1">
+                <div
+                  className={`grid gap-2 pt-1 ${
+                    teamCount > 4 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2'
+                  }`}
+                >
                   {Array.from({ length: teamCount }).map((_, idx) => (
-                    <input
-                      key={idx}
-                      type="text"
-                      value={teamDraftNames[idx]}
-                      onChange={(e) => {
-                        const copy = [...teamDraftNames];
-                        copy[idx] = e.target.value;
-                        setTeamDraftNames(copy);
-                      }}
-                      className="px-3 py-1.5 rounded-lg border border-[#D8C8FF] text-xs font-bold focus:outline-none focus:border-[#7B4EFF]"
-                    />
+                    <div key={idx} className="relative flex items-center">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full absolute left-2.5 pointer-events-none"
+                        style={{ backgroundColor: TEAM_BADGE_COLORS[idx % TEAM_BADGE_COLORS.length] }}
+                      />
+                      <input
+                        type="text"
+                        value={teamDraftNames[idx] ?? `Team ${idx + 1}`}
+                        onChange={(e) => {
+                          const copy = [...teamDraftNames];
+                          copy[idx] = e.target.value;
+                          setTeamDraftNames(copy);
+                        }}
+                        className="w-full pl-6 pr-2.5 py-1.5 rounded-lg border border-[#D8C8FF] text-xs font-bold focus:outline-none focus:border-[#7B4EFF]"
+                      />
+                    </div>
                   ))}
                 </div>
               </div>
@@ -1800,7 +2917,7 @@ export const BaamboozleStudio: React.FC<BaamboozleStudioProps> = ({
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="p-5 space-y-3">
+            <div className="p-5 space-y-3 max-h-[65vh] overflow-y-auto">
               {teams.map((team, idx) => (
                 <div
                   key={team.id}
@@ -2032,6 +3149,163 @@ export const BaamboozleStudio: React.FC<BaamboozleStudioProps> = ({
           </div>
           <div className="mt-5 text-5xl sm:text-6xl font-mono font-black tracking-[0.2em] text-[#7B4EFF]">
             {shareGame.code}
+          </div>
+        </div>
+      )}
+
+      {/* ── MODAL: QUICK BULK IMPORT (PASTE OR CSV/TXT — NO LOGIN) ───── */}
+      {importOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4"
+          onClick={() => setImportOpen(false)}
+        >
+          <div
+            className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl overflow-hidden text-[#2D1B69]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-[#08C48C] text-white px-6 py-4 flex items-center justify-between">
+              <div>
+                <h3 className="font-display font-black text-xl">
+                  {isKm ? 'នាំចូលសំណួររហ័ស (មិនបាច់ Login)' : 'Quick Import Questions (No Login)'}
+                </h3>
+                <p className="text-xs text-white/90">
+                  {isKm
+                    ? 'ចម្លងពី Word, Excel, Google Sheets ឬវេបសាយផ្សេងៗ រួចបិទភ្ជាប់មកទីនេះ'
+                    : 'Paste from Word, Excel, Google Sheets, or any lesson page'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setImportOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-white/20 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 space-y-4 max-h-[78vh] overflow-y-auto">
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-extrabold text-[#6B5B95] mb-1">
+                    {isKm ? 'ឈ្មោះហ្គេម' : 'Game Title'}
+                  </label>
+                  <input
+                    type="text"
+                    value={importTitle}
+                    onChange={(e) => setImportTitle(e.target.value)}
+                    placeholder={isKm ? 'ឧ. វេយ្យាករណ៍អង់គ្លេស ថ្នាក់ទី ៩' : 'e.g. Grade 9 English Review'}
+                    className="w-full px-3 py-2 rounded-xl border border-[#D8C8FF] text-sm font-semibold focus:outline-none focus:border-[#08C48C]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-extrabold text-[#6B5B95] mb-1">
+                    {isKm ? 'ប្រភេទមេរៀន' : 'Category'}
+                  </label>
+                  <select
+                    value={importCategory}
+                    onChange={(e) => setImportCategory(e.target.value as BaamboozleCategory)}
+                    className="w-full px-3 py-2 rounded-xl border border-[#D8C8FF] text-sm font-semibold bg-white focus:outline-none focus:border-[#08C48C]"
+                  >
+                    {BAAMBOOZLE_CATEGORIES.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {isKm ? cat.labelKm : cat.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-xs font-extrabold text-[#6B5B95]">
+                    {isKm
+                      ? 'បិទភ្ជាប់សំណួរ ១ ជួរ = ១ សំណួរ (ប្រើ | ឬ Tab ឬ ::)'
+                      : 'One question per line (separate with |, Tab, or ::)'}
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#EDE5FF] hover:bg-[#DFD2FF] text-[#5B21B6] text-xs font-bold cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{isKm ? 'ជ្រើសឯកសារ .TXT / .CSV' : 'Upload .TXT / .CSV'}</span>
+                    <input
+                      type="file"
+                      accept=".txt,.csv,.tsv"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          setImportRawText(String(reader.result || ''));
+                          if (!importTitle) {
+                            setImportTitle(file.name.replace(/\.[^.]+$/, ''));
+                          }
+                        };
+                        reader.readAsText(file);
+                      }}
+                    />
+                  </label>
+                </div>
+                <textarea
+                  rows={8}
+                  value={importRawText}
+                  onChange={(e) => setImportRawText(e.target.value)}
+                  placeholder={
+                    isKm
+                      ? `តើរាជធានីនៃប្រទេសកម្ពុជា គឺអ្វី? | ភ្នំពេញ\nWhat is 5 x 6? | 30 | 20\nតើទឹកពុះនៅប៉ុន្មានអង្សាសេ? | 100°C`
+                      : `What is the capital of Cambodia? | Phnom Penh\nWhat is 5 x 6? | 30 | 20\nWater boils at what temperature? | 100°C`
+                  }
+                  className="w-full px-3.5 py-2.5 rounded-xl border-2 border-[#D8C8FF] text-sm font-mono focus:outline-none focus:border-[#08C48C]"
+                />
+              </div>
+
+              <div className="bg-[#F8F5FF] border border-[#E4D8FF] rounded-xl p-3 space-y-2">
+                <div className="flex items-center justify-between text-xs font-bold">
+                  <span className="text-[#5B21B6]">
+                    {isKm
+                      ? `រកឃើញសំណួរត្រឹមត្រូវ៖ ${parsedImportQuestions.length} សំណួរ`
+                      : `Detected valid questions: ${parsedImportQuestions.length}`}
+                  </span>
+                  <span className="text-[#059669]">
+                    {isKm ? 'គាំទ្រ MathType ($...$)' : 'Supports MathType ($...$)'}
+                  </span>
+                </div>
+                {parsedImportQuestions.length > 0 && (
+                  <div className="space-y-1 max-h-28 overflow-y-auto text-xs">
+                    {parsedImportQuestions.slice(0, 5).map((q, idx) => (
+                      <div
+                        key={q.id}
+                        className="flex items-center justify-between gap-2 bg-white rounded-lg px-2.5 py-1 border border-[#E4D8FF]"
+                      >
+                        <span className="truncate font-semibold text-[#2D1B69]">
+                          {idx + 1}. {q.prompt}
+                        </span>
+                        <span className="truncate max-w-[40%] text-[#0694A2] font-bold">
+                          → {q.answer}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setImportOpen(false)}
+                  className="px-4 py-2.5 rounded-full border border-[#D8C8FF] text-[#584B7A] font-bold text-sm cursor-pointer"
+                >
+                  {isKm ? 'បោះបង់' : 'Cancel'}
+                </button>
+                <button
+                  type="button"
+                  disabled={parsedImportQuestions.length === 0}
+                  onClick={handleSaveImportedGame}
+                  className="px-6 py-2.5 rounded-full bg-[#08C48C] hover:bg-[#059669] text-white font-extrabold text-sm shadow-[0_3px_0_#04835D] cursor-pointer disabled:opacity-50"
+                >
+                  {isKm
+                    ? `រក្សាទុក & លេង (${parsedImportQuestions.length})`
+                    : `Save & Ready (${parsedImportQuestions.length})`}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

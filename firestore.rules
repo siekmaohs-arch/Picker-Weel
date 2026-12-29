@@ -90,6 +90,14 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function hasValidReceiptDataUrl(data) {
+      return 'receiptDataUrl' in data
+        && data.receiptDataUrl is string
+        && data.receiptDataUrl.size() > 0
+        && data.receiptDataUrl.size() <= 80000
+        && data.receiptDataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,.+');
+    }
+
     match /users/{userId} {
       // Strict PII isolation: only the account owner or a verified Admin can read a profile
       allow get: if isSignedIn() && isValidId(userId)
@@ -115,6 +123,8 @@ service cloud.firestore {
               && incoming().status == 'pending'
               && (!('plan' in incoming()) || incoming().plan == 'free')
               && (!('paymentStatus' in incoming()) || incoming().paymentStatus in ['none', 'submitted'])
+              && (!('paymentStatus' in incoming()) || incoming().paymentStatus != 'submitted' || hasValidReceiptDataUrl(incoming()))
+              && (!('requestedPlan' in incoming()) || incoming().requestedPlan != 'pro' || ('paymentStatus' in incoming() && incoming().paymentStatus == 'submitted' && hasValidReceiptDataUrl(incoming())))
               && (!('paymentSubmittedAt' in incoming()) || incoming().paymentSubmittedAt == request.time)
               && !('planExpiresAt' in incoming())
               && !('maxDevices' in incoming())
@@ -141,6 +151,14 @@ service cloud.firestore {
             && (!('paymentSubmittedAt' in incoming())
                 || !incoming().diff(existing()).affectedKeys().hasAny(['paymentSubmittedAt'])
                 || incoming().paymentSubmittedAt == request.time)
+            && (!incoming().diff(existing()).affectedKeys().hasAny(['requestedPlan', 'paymentStatus', 'receiptDataUrl'])
+                || !('paymentStatus' in incoming())
+                || incoming().paymentStatus != 'submitted'
+                || hasValidReceiptDataUrl(incoming()))
+            && (!incoming().diff(existing()).affectedKeys().hasAny(['requestedPlan'])
+                || !('requestedPlan' in incoming())
+                || incoming().requestedPlan != 'pro'
+                || ('paymentStatus' in incoming() && incoming().paymentStatus == 'submitted' && hasValidReceiptDataUrl(incoming())))
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'displayName', 'photoURL', 'school', 'note',
               'requestedPlan', 'paymentStatus', 'paymentRef', 'receiptDataUrl', 'paymentSubmittedAt',

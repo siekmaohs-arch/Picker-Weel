@@ -81,18 +81,18 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5"
+      className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-label={isKm ? 'ការណែនាំរបៀបប្រើប្រាស់ SmartClass KH' : 'SmartClass KH User Guide'}
       onClick={onClose}
     >
       <div
-        className="w-full max-w-5xl max-h-[90vh] bg-white border border-[#C6D1BD] rounded-lg shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-5xl max-h-[92dvh] sm:max-h-[90vh] bg-white border border-[#C6D1BD] rounded-t-2xl sm:rounded-lg shadow-2xl flex flex-col overflow-hidden pb-safe sm:pb-0"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="bg-[#245308] text-white px-5 py-3.5 flex items-center justify-between gap-3">
+        <div className="bg-[#245308] text-white px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-md bg-white/15 flex items-center justify-center shrink-0">
               <BookOpen className="w-5 h-5" />

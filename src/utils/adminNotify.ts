@@ -106,7 +106,7 @@ export function buildApprovalRequestMessage(info: ApprovalRequestInfo): string {
   const school = info.school?.trim();
   const note = info.note?.trim();
   const payRef = info.paymentRef?.trim();
-  const price = info.priceUsd ?? 5;
+  const price = info.priceUsd ?? 8;
 
   if (info.isKm) {
     const planLabel =
@@ -155,7 +155,7 @@ export function buildApprovalRequestMessage(info: ApprovalRequestInfo): string {
 
 export function buildAdminMailtoHref(info: ApprovalRequestInfo): string {
   const name = info.displayName.trim() || info.email;
-  const price = info.priceUsd ?? 5;
+  const price = info.priceUsd ?? 8;
   const subject = info.isKm
     ? info.plan === 'pro'
       ? `[SmartClass KH] បញ្ជាក់បង់ប្រាក់ Pro $${price}/ឆ្នាំ៖ ${name}`

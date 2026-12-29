@@ -59,10 +59,10 @@ export interface BillingConfig {
   contactTelegram: string;
 }
 
-export const ORIGINAL_PRO_PRICE_USD = 8;
+export const ORIGINAL_PRO_PRICE_USD = 15;
 
 export const DEFAULT_BILLING_CONFIG: BillingConfig = {
-  priceUsd: 5,
+  priceUsd: 8,
   durationMonths: 12,
   proBonusText:
     'បើកប្រើបានគ្រប់កម្មវិធីទាំងអស់ក្នុង SmartClass KH + ថែមចំនួនបើកប្រើបានរហូតដល់ 5 ឧបករណ៍!',

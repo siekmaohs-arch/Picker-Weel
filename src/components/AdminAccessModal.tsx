@@ -10,6 +10,7 @@ import {
   CreditCard,
   Crown,
   ExternalLink,
+  Eye,
   Link2,
   LogOut,
   Mail,
@@ -44,6 +45,7 @@ import {
 import {
   BillingConfig,
   DEFAULT_BILLING_CONFIG,
+  ORIGINAL_PRO_PRICE_USD,
   PaymentStatus,
   SubscriptionPlan,
 } from '../data/plans';
@@ -231,10 +233,12 @@ export const AdminAccessModal: React.FC<AdminAccessModalProps> = ({
   const [qrImage, setQrImage] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [receiptLightbox, setReceiptLightbox] = useState<{
+    uid: string;
     name: string;
     email: string;
     ref?: string;
     src: string;
+    canApprovePro: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -404,18 +408,18 @@ export const AdminAccessModal: React.FC<AdminAccessModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5"
+      className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-label={isKm ? 'គ្រប់គ្រង Admin និង User' : 'Admin and User Management'}
       onClick={isApproved ? onClose : undefined}
     >
       <div
-        className="w-full max-w-4xl max-h-[90vh] bg-white border border-[#C6D1BD] rounded-lg shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-4xl max-h-[94dvh] sm:max-h-[90vh] bg-white border border-[#C6D1BD] rounded-t-2xl sm:rounded-lg shadow-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="bg-[#245308] text-white px-5 py-3.5 flex items-center justify-between gap-3">
+        <div className="bg-[#245308] text-white px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-md bg-white/15 flex items-center justify-center shrink-0">
               {isAdmin ? <ShieldCheck className="w-5 h-5" /> : <Users className="w-5 h-5" />}
@@ -441,7 +445,7 @@ export const AdminAccessModal: React.FC<AdminAccessModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded hover:bg-white/15 transition-colors cursor-pointer"
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg hover:bg-white/15 transition-colors cursor-pointer shrink-0"
               aria-label="Close"
             >
               <X className="w-5 h-5" />
@@ -450,7 +454,7 @@ export const AdminAccessModal: React.FC<AdminAccessModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 bg-[#F6F8F4]">
+        <div className="flex-1 overflow-y-auto pw-scroll p-3.5 sm:p-5 pb-[calc(16px+env(safe-area-inset-bottom))] bg-[#F6F8F4]">
           {accessError && (
             <div className="mb-4 px-3.5 py-2.5 rounded border border-red-200 bg-red-50 text-red-800 text-xs font-medium">
               {accessError}
@@ -1087,29 +1091,44 @@ export const AdminAccessModal: React.FC<AdminAccessModalProps> = ({
                                           ? ` • ${u.maxDevices} ${isKm ? 'ឧបករណ៍' : 'devices'}`
                                           : ''}
                                       </p>
-                                      {u.receiptDataUrl && (
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            setReceiptLightbox({
-                                              name: u.displayName,
-                                              email: u.email,
-                                              ref: u.paymentRef,
-                                              src: u.receiptDataUrl || '',
-                                            })
-                                          }
-                                          className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-white hover:bg-amber-100 border border-amber-400 text-amber-950 text-[11px] font-bold cursor-pointer shrink-0"
-                                        >
-                                          <img
-                                            src={u.receiptDataUrl}
-                                            alt="Receipt"
-                                            className="w-6 h-6 rounded object-cover border border-amber-300"
-                                          />
-                                          <span>{isKm ? 'មើលវិក្កយបត្រ' : 'View Receipt'}</span>
-                                        </button>
-                                      )}
-                                    </div>
-                                  )}
+                                        {u.receiptDataUrl ? (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setReceiptLightbox({
+                                                uid: u.uid,
+                                                name: u.displayName,
+                                                email: u.email,
+                                                ref: u.paymentRef,
+                                                src: u.receiptDataUrl || '',
+                                                canApprovePro:
+                                                  !isRootAdmin &&
+                                                  (u.status !== 'approved' ||
+                                                    u.plan !== 'pro' ||
+                                                    u.paymentStatus === 'submitted'),
+                                              })
+                                            }
+                                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-white hover:bg-amber-100 border border-amber-400 text-amber-950 text-[11px] font-bold cursor-pointer shrink-0 shadow-xs"
+                                          >
+                                            <img
+                                              src={u.receiptDataUrl}
+                                              alt="Receipt"
+                                              className="w-6 h-6 rounded object-cover border border-amber-300"
+                                            />
+                                            <Eye className="w-3.5 h-3.5 text-amber-700" />
+                                            <span>{isKm ? 'មើលវិក្កយបត្រ' : 'View Receipt'}</span>
+                                          </button>
+                                        ) : (
+                                          u.requestedPlan === 'pro' &&
+                                          u.plan !== 'pro' && (
+                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-100 text-red-800 border border-red-300 text-[10px] font-bold shrink-0">
+                                              <XCircle className="w-3 h-3" />
+                                              {isKm ? 'គ្មានរូបវិក្កយបត្រ' : 'No Receipt'}
+                                            </span>
+                                          )
+                                        )}
+                                      </div>
+                                    )}
                                   {u.note && (
                                     <p className="text-xs text-[#3F4A37] mt-1 bg-[#F6F8F4] px-2 py-1 rounded border border-[#E4EAE0]">
                                       {u.note}
@@ -1124,6 +1143,28 @@ export const AdminAccessModal: React.FC<AdminAccessModalProps> = ({
                                 <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                                   {!isRootAdmin && (
                                     <>
+                                      {u.receiptDataUrl &&
+                                        (u.status !== 'approved' ||
+                                          u.plan !== 'pro' ||
+                                          u.paymentStatus === 'submitted') && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setReceiptLightbox({
+                                                uid: u.uid,
+                                                name: u.displayName,
+                                                email: u.email,
+                                                ref: u.paymentRef,
+                                                src: u.receiptDataUrl || '',
+                                                canApprovePro: true,
+                                              })
+                                            }
+                                            className="px-2.5 py-1.5 rounded bg-white hover:bg-amber-50 text-amber-900 border border-amber-400 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                                          >
+                                            <Eye className="w-3.5 h-3.5" />
+                                            <span>{isKm ? 'មើលវិក្កយបត្រ' : 'View Receipt'}</span>
+                                          </button>
+                                        )}
                                       {(u.status !== 'approved' || u.plan !== 'pro' || u.paymentStatus === 'submitted') && (
                                         <button
                                           type="button"
@@ -1531,6 +1572,13 @@ export const AdminAccessModal: React.FC<AdminAccessModalProps> = ({
                         <div>
                           <label className="block text-xs font-semibold text-[#343E2D] mb-1">
                             {isKm ? 'តម្លៃ (USD)' : 'Price (USD)'}
+                            {billingDraft.priceUsd < ORIGINAL_PRO_PRICE_USD && (
+                              <span className="ml-1.5 text-[11px] font-medium text-amber-700">
+                                ({isKm
+                                  ? `តម្លៃដើម $${ORIGINAL_PRO_PRICE_USD} → បញ្ចុះមក $${billingDraft.priceUsd}`
+                                  : `Was $${ORIGINAL_PRO_PRICE_USD} → $${billingDraft.priceUsd}`})
+                              </span>
+                            )}
                           </label>
                           <input
                             type="number"
@@ -1542,7 +1590,7 @@ export const AdminAccessModal: React.FC<AdminAccessModalProps> = ({
                             onChange={(e) =>
                               setBillingDraft((prev) => ({
                                 ...prev,
-                                priceUsd: Number(e.target.value) || 5,
+                                priceUsd: Number(e.target.value) || DEFAULT_BILLING_CONFIG.priceUsd,
                               }))
                             }
                             className="w-full px-3 py-2 text-sm border border-[#C6D1BD] rounded bg-white focus:outline-none focus:border-amber-600"
@@ -1795,9 +1843,42 @@ export const AdminAccessModal: React.FC<AdminAccessModalProps> = ({
                 <img
                   src={receiptLightbox.src}
                   alt="Submitted payment receipt"
-                  className="max-h-[65vh] w-auto object-contain rounded"
+                  className="max-h-[60vh] w-auto object-contain rounded"
                 />
               </div>
+              {receiptLightbox.canApprovePro && (
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setReceiptLightbox(null)}
+                    className="px-3 py-2 rounded-lg border border-[#C6D1BD] bg-white hover:bg-[#F3F6F0] text-[#4C5744] text-xs font-semibold cursor-pointer"
+                  >
+                    {isKm ? 'បិទ' : 'Close'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const targetUid = receiptLightbox.uid;
+                      const ok = await onAdminUpdateUser(targetUid, {
+                        status: 'approved',
+                        plan: 'pro',
+                        paymentStatus: 'verified',
+                        durationMonths: billingConfig.durationMonths,
+                        maxDevices: 5,
+                      });
+                      if (ok) setReceiptLightbox(null);
+                    }}
+                    className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  >
+                    <Crown className="w-4 h-4" />
+                    <span>
+                      {isKm
+                        ? `Approve Pro ($${billingConfig.priceUsd}/ឆ្នាំ)`
+                        : `Approve Pro ($${billingConfig.priceUsd}/yr)`}
+                    </span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}

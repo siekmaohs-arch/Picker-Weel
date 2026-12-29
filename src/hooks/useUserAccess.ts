@@ -44,6 +44,7 @@ import {
   requestBrowserNotifyPermission,
   showBrowserNotification,
 } from '../utils/adminNotify';
+import { isValidReceiptDataUrl } from '../utils/receiptCompress';
 
 export type UserRole = 'admin' | 'user';
 export type UserApprovalStatus = 'pending' | 'approved' | 'rejected';
@@ -222,7 +223,9 @@ export function useUserAccess(
           const safeName =
             clip(user.displayName || email.split('@')[0] || 'Teacher', ACCESS_CONSTRAINTS.DISPLAY_NAME_MAX) ||
             'Teacher';
-          const wantsPro = !isInitialAdmin && draft?.plan === 'pro';
+          const hasValidReceipt = isValidReceiptDataUrl(draft?.receiptDataUrl);
+          const wantsPro = !isInitialAdmin && draft?.plan === 'pro' && hasValidReceipt;
+          const missingProReceipt = !isInitialAdmin && draft?.plan === 'pro' && !hasValidReceipt;
           const payload: Record<string, unknown> = {
             uid,
             email: clip(email, 160),
@@ -241,13 +244,7 @@ export function useUserAccess(
               draft.paymentRef || draft.receiptFileName || 'Paid via QR',
               ACCESS_CONSTRAINTS.PAYMENT_REF_MAX
             );
-            if (
-              draft.receiptDataUrl &&
-              draft.receiptDataUrl.length <= ACCESS_CONSTRAINTS.RECEIPT_DATA_URL_MAX &&
-              /^data:image\/(jpeg|jpg|png|webp);base64,/.test(draft.receiptDataUrl)
-            ) {
-              payload.receiptDataUrl = draft.receiptDataUrl;
-            }
+            payload.receiptDataUrl = draft.receiptDataUrl;
           }
           if (user.photoURL && user.photoURL.length <= 500) {
             payload.photoURL = user.photoURL;
@@ -257,6 +254,13 @@ export function useUserAccess(
             payload.approvedAt = serverTimestamp();
           }
           await setDoc(userDocRef, payload);
+          if (missingProReceipt) {
+            onNotifyRef.current?.(
+              isKmRef.current
+                ? 'សូមថត ឬជ្រើសរូបវិក្កយបត្របង់ប្រាក់ជាមុនសិន ដើម្បីចុះឈ្មោះគម្រោង Pro!'
+                : 'Please take or attach a payment receipt screenshot first to register for Pro!'
+            );
+          }
           if (draft) clearPreLoginPlanDraft();
         } else if (snap.exists() && !cancelled && draft) {
           const existingData = snap.data() as UserProfileRecord;
@@ -266,24 +270,26 @@ export function useUserAccess(
             existingData.plan !== 'pro' &&
             draft.plan === 'pro'
           ) {
-            const updatePayload: Record<string, unknown> = {
-              requestedPlan: 'pro',
-              paymentStatus: 'submitted',
-              paymentSubmittedAt: serverTimestamp(),
-              paymentRef: clip(
-                draft.paymentRef || draft.receiptFileName || 'Paid via QR',
-                ACCESS_CONSTRAINTS.PAYMENT_REF_MAX
-              ),
-              updatedAt: serverTimestamp(),
-            };
-            if (
-              draft.receiptDataUrl &&
-              draft.receiptDataUrl.length <= ACCESS_CONSTRAINTS.RECEIPT_DATA_URL_MAX &&
-              /^data:image\/(jpeg|jpg|png|webp);base64,/.test(draft.receiptDataUrl)
-            ) {
-              updatePayload.receiptDataUrl = draft.receiptDataUrl;
+            if (isValidReceiptDataUrl(draft.receiptDataUrl)) {
+              const updatePayload: Record<string, unknown> = {
+                requestedPlan: 'pro',
+                paymentStatus: 'submitted',
+                paymentSubmittedAt: serverTimestamp(),
+                paymentRef: clip(
+                  draft.paymentRef || draft.receiptFileName || 'Paid via QR',
+                  ACCESS_CONSTRAINTS.PAYMENT_REF_MAX
+                ),
+                receiptDataUrl: draft.receiptDataUrl,
+                updatedAt: serverTimestamp(),
+              };
+              await updateDoc(userDocRef, updatePayload);
+            } else {
+              onNotifyRef.current?.(
+                isKmRef.current
+                  ? 'សូមថត ឬជ្រើសរូបវិក្កយបត្របង់ប្រាក់ជាមុនសិន ដើម្បីដំឡើងទៅ Pro!'
+                  : 'Please take or attach a payment receipt screenshot first to request Pro!'
+              );
             }
-            await updateDoc(userDocRef, updatePayload);
           }
           clearPreLoginPlanDraft();
         }
@@ -660,6 +666,14 @@ export function useUserAccess(
       const path = `users/${user.uid}`;
       try {
         const isPaidSubmit = input.requestedPlan === 'pro';
+        if (isPaidSubmit && !isValidReceiptDataUrl(input.receiptDataUrl)) {
+          onNotify?.(
+            isKm
+              ? 'សូមថត ឬជ្រើសរូបវិក្កយបត្របង់ប្រាក់ជាមុនសិន!'
+              : 'Please take or upload your payment receipt screenshot first!'
+          );
+          return false;
+        }
         const payload: Record<string, unknown> = {
           requestedPlan: input.requestedPlan,
           paymentStatus: isPaidSubmit ? 'submitted' : 'none',
@@ -671,13 +685,7 @@ export function useUserAccess(
             input.paymentRef || '',
             ACCESS_CONSTRAINTS.PAYMENT_REF_MAX
           );
-          if (
-            input.receiptDataUrl &&
-            input.receiptDataUrl.length <= ACCESS_CONSTRAINTS.RECEIPT_DATA_URL_MAX &&
-            /^data:image\/(jpeg|jpg|png|webp);base64,/.test(input.receiptDataUrl)
-          ) {
-            payload.receiptDataUrl = input.receiptDataUrl;
-          }
+          payload.receiptDataUrl = input.receiptDataUrl;
         }
         if (input.displayName !== undefined) {
           const name = clip(input.displayName, ACCESS_CONSTRAINTS.DISPLAY_NAME_MAX);

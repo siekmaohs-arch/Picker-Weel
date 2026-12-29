@@ -122,8 +122,13 @@ export const WheelCanvas: React.FC<WheelCanvasProps> = ({
       const el = containerRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
-      const maxByHeight = Math.max(300, window.innerHeight - 170);
-      const maxByWidth = Math.max(280, rect.width - 24);
+      const isNarrow = window.innerWidth < 640;
+      const maxByHeight = isNarrow
+        ? Math.max(250, window.innerHeight - 280)
+        : Math.max(300, window.innerHeight - 170);
+      const maxByWidth = isNarrow
+        ? Math.max(250, rect.width - 12)
+        : Math.max(280, rect.width - 24);
       const size = Math.min(maxByWidth, maxByHeight, 660);
       setCanvasSize(Math.floor(size));
     };
@@ -497,9 +502,16 @@ export const WheelCanvas: React.FC<WheelCanvasProps> = ({
           </span>
         ) : (
           <span className="text-xs text-[#4C5744]">
-            {settings.language === 'km'
-              ? 'ចុចលើកង់ ឬចុច Space ដើម្បីបង្វិល'
-              : 'Click the wheel or press Space to spin'}
+            <span className="sm:hidden">
+              {settings.language === 'km'
+                ? 'ចុចលើកង់ដើម្បីបង្វិល'
+                : 'Tap the wheel to spin'}
+            </span>
+            <span className="hidden sm:inline">
+              {settings.language === 'km'
+                ? 'ចុចលើកង់ ឬចុច Space ដើម្បីបង្វិល'
+                : 'Click the wheel or press Space to spin'}
+            </span>
           </span>
         )}
       </div>

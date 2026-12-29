@@ -45,12 +45,12 @@ export const UpgradeProModal: React.FC<UpgradeProModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#182810]/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5"
+      className="fixed inset-0 z-50 bg-[#182810]/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-label="Upgrade to SmartClass KH Pro"
     >
-      <div className="w-full max-w-3xl max-h-[92vh] bg-[#F7FAF4] border border-[#C6D1BD] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+      <div className="w-full max-w-3xl max-h-[94dvh] sm:max-h-[92vh] bg-[#F7FAF4] border border-[#C6D1BD] rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col">
         <div className="bg-amber-600 text-white px-5 py-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
@@ -76,14 +76,14 @@ export const UpgradeProModal: React.FC<UpgradeProModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-white/20 text-white cursor-pointer shrink-0"
+            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg hover:bg-white/20 text-white cursor-pointer shrink-0"
             aria-label="Close"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-4 sm:p-5 overflow-y-auto">
+        <div className="p-3.5 sm:p-5 pb-[calc(16px+env(safe-area-inset-bottom))] overflow-y-auto pw-scroll">
           <PlanPaymentPanel
             language={language}
             billingConfig={billingConfig}
